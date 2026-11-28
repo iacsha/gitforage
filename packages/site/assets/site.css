@@ -661,8 +661,9 @@ td:nth-child(2), td:nth-child(3) { white-space: nowrap; font-family: var(--mono)
 }
 
 /* Pick your patch (site.personalize): the bar above the Discover list, the picker
-   dialog, the personalized list and the local More like this / Hide buttons. All of it
-   is hidden until personalize.js runs. */
+   dialog, the personalized list and the personal mark buttons (More like this / Hide
+   beside the issue links with feedback.mode issues; Keep / Leave it themselves with
+   local). All of it is hidden until personalize.js runs. */
 .personal-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; margin: 0 0 1rem; }
 .personal-summary { margin: 0; color: var(--muted); font-size: 0.95rem; }
 .pick-open { border-color: var(--accent); color: var(--accent); font-weight: 600; }

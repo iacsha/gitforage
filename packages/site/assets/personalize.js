@@ -365,7 +365,7 @@ function init() {
 
   function renderPersonal() {
     if (!cat) return;
-    ranked = core.rank(cat.items, applied.topics, marks, cat.weights);
+    ranked = core.rank(cat.items, applied.topics, marks, cat.weights, LOCAL_MODE ? "local" : "issues");
     shown = 0;
     list.textContent = "";
     addCards(PAGE);
@@ -594,7 +594,7 @@ function init() {
       applyBtn.textContent = "Show the default view";
       return;
     }
-    const n = core.rank(cat.items, topics, marks, cat.weights).length;
+    const n = core.rank(cat.items, topics, marks, cat.weights, LOCAL_MODE ? "local" : "issues").length;
     countLine.textContent = plural(n, "repo") + " for " + plural(topics.length, "topic") + ".";
     applyBtn.textContent = "Show " + plural(n, "find");
   }

@@ -6,6 +6,7 @@
 // site, but checked as if a stranger wrote it), the page URL, localStorage, the
 // username field and GitHub's API responses. Each has a validator here that checks the
 // shape, caps the size and the item count, and keeps only allow-listed values.
+import { STRINGS } from "./strings.js";
 
 /** GitHub topics: lowercase letters, digits and hyphens. */
 export const TOPIC_RE = /^[a-z0-9][a-z0-9-]{0,49}$/;
@@ -448,10 +449,12 @@ const r1 = (n) => Math.round(n * 10) / 10;
  * topic the repo carries (up to 3), plus the local-mark nudge. Repos with none of the
  * selected topics, and repos skipped in this browser, are left out. Highest first;
  * ties by stars, then name.
+ * `mode` is the portal's feedback.mode, so the reason names the buttons the visitor sees.
  * @param {Item[]} items @param {string[]} selected @param {Marks} marks @param {{ topic_match: number, feedback: number }} weights
+ * @param {"issues" | "local"} [mode]
  * @returns {Ranked[]}
  */
-export function rank(items, selected, marks, weights) {
+export function rank(items, selected, marks, weights, mode = "issues") {
   const want = new Set(selected);
   const nd = nudges(marks);
   /** @type {Ranked[]} */
@@ -470,13 +473,23 @@ export function rank(items, selected, marks, weights) {
     const langNudge = item.language ? nd.language.get(item.language.toLowerCase()) || 0 : 0;
     const fb = r1(weights.feedback * (2 * topicNudge + ownerNudge + langNudge));
     const local = Math.abs(fb) >= 0.05 ? fb : 0;
-    if (local) reasons.push({ rule: "feedback", points: local, text: local > 0 ? "like repos you marked More like this" : "like repos you hid" });
+    if (local) reasons.push({ rule: "feedback", points: local, text: feedbackReason(local, mode) });
     for (const r of item.reasons) reasons.push(r);
     reasons.sort((a, b) => b.points - a.points);
     const score = r1(item.base + topicPoints + local);
     out.push({ item, score, hits, reasons });
   }
   return out.sort((a, b) => b.score - a.score || b.item.stars - a.item.stars || (a.item.full_name < b.item.full_name ? -1 : a.item.full_name > b.item.full_name ? 1 : 0));
+}
+
+/**
+ * The reason text for a personal-mark nudge, naming the buttons of the active mode:
+ * Keep and Leave it with feedback.mode local, More like this and Hide with issues.
+ * @param {number} points @param {"issues" | "local"} mode @returns {string}
+ */
+export function feedbackReason(points, mode) {
+  if (mode === "local") return points > 0 ? "like repos you marked " + STRINGS.keep : "like repos you marked " + STRINGS.skip;
+  return points > 0 ? "like repos you marked " + STRINGS.moreLikeThis : "like repos you hid";
 }
 
 /** Whether a card matches the portal's language choice ("und" passes unless drop_undetected). */

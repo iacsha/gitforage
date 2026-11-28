@@ -20,7 +20,7 @@ export const BINARY_ASSETS = ["fonts/fraunces-fieldguide.woff2", "og-card.png"];
 /** Shipped only when site.personalize is on. */
 export const PERSONALIZE_ASSETS = ["personalize.js", "personalize-core.js", "strings.js", "rings.js", "fieldnote.js"];
 /** Shipped with site.accounts, and with site.personalize (personalize.js imports account.js, which stays idle without accounts). */
-export const ACCOUNT_ASSETS = ["account.js", "account-core.js"];
+export const ACCOUNT_ASSETS = ["account.js", "account-core.js", "personalize-core.js", "strings.js"]; // account-core imports personalize-core, which imports strings
 const assetDir = join(import.meta.dir, "..", "assets");
 
 export interface BuildOptions {

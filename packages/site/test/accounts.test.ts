@@ -375,3 +375,38 @@ describe("account.js and personalize.js wiring", () => {
     expect(pjs).toContain("save(KEYS.marks, left ? core.writeMarks(failed) : null);");
   });
 });
+
+describe("nudge reason names the visible buttons", () => {
+  const items = [catItem("good/one", ["hl7"]), catItem("good/two", ["hl7"])];
+  const marks = (mark: "keep" | "skip") => ({ "good/one": { mark, topics: ["hl7"], language: "Go" } }) as any;
+  const reason = (mark: "keep" | "skip", mode?: "issues" | "local") =>
+    core.rank(items, ["hl7"], marks(mark), { topic_match: 3, feedback: 1 }, mode).find((r) => r.item.full_name === "good/two")!.reasons.find((r) => r.rule === "feedback")!.text;
+
+  test("local mode says Keep and Leave it, never More like this or Hide", () => {
+    expect(reason("keep", "local")).toBe("like repos you marked Keep");
+    expect(reason("skip", "local")).toBe("like repos you marked Leave it");
+  });
+
+  test("issues mode (the default) keeps the v1 wording", () => {
+    expect(reason("keep")).toBe("like repos you marked More like this");
+    expect(reason("skip", "issues")).toBe("like repos you hid");
+  });
+
+  test("personalize.js passes the page's mode to rank()", () => {
+    const pjs = readFileSync(join(assets, "personalize.js"), "utf8");
+    expect([...pjs.matchAll(/core\.rank\(([^)]*)\)/g)].map((m) => m[1].endsWith('LOCAL_MODE ? "local" : "issues"'))).toEqual([true, true]);
+  });
+});
+
+test("every module account.js loads ships, also with accounts on and personalize off", () => {
+  const files = build(config({ accounts: { api: API }, personalize: false }));
+  const seen = new Set<string>();
+  const walk = (name: string) => {
+    if (seen.has(name)) return;
+    seen.add(name);
+    expect([name, files.has(`assets/${name}`)]).toEqual([name, true]);
+    for (const m of files.get(`assets/${name}`)!.matchAll(/^import [^;]* from "\.\/([a-z-]+\.js)";$/gm)) walk(m[1]);
+  };
+  walk("account.js");
+  expect([...seen].sort()).toEqual(["account-core.js", "account.js", "personalize-core.js", "strings.js"]);
+});
