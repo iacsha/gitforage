@@ -228,21 +228,49 @@ async function githubUser(env: Env, deps: Deps, code: string, verifier: string):
     const body: unknown = await tokenRes.json();
     const accessToken = typeof body === "object" && body !== null ? (body as Record<string, unknown>).access_token : undefined;
     if (typeof accessToken !== "string" || accessToken.length === 0 || accessToken.length > 512) return null;
-    const userRes = await deps.fetch(GITHUB_USER, {
-      headers: {
-        Accept: "application/vnd.github+json",
-        Authorization: `Bearer ${accessToken}`,
-        "User-Agent": USER_AGENT,
-        "X-GitHub-Api-Version": "2022-11-28",
-      },
-      redirect: "error",
-      signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
-    });
-    if (!userRes.ok) return null;
-    return parseGitHubUser(await userRes.json());
+    try {
+      const userRes = await deps.fetch(GITHUB_USER, {
+        headers: {
+          Accept: "application/vnd.github+json",
+          Authorization: `Bearer ${accessToken}`,
+          "User-Agent": USER_AGENT,
+          "X-GitHub-Api-Version": "2022-11-28",
+        },
+        redirect: "error",
+        signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
+      });
+      if (!userRes.ok) return null;
+      return parseGitHubUser(await userRes.json());
+    } finally {
+      // T9: the token is dead after its one use, whether or not /user answered.
+      await revokeToken(env, deps, accessToken);
+    }
   } catch {
     // Network or parse failure. Nothing is logged, so the token cannot reach a log.
     return null;
+  }
+}
+
+export const githubRevokeUrl = (clientId: string) => `https://api.github.com/applications/${encodeURIComponent(clientId)}/token`;
+
+/** Best effort: revoke the OAuth token at GitHub. A failure never blocks sign-in and is never logged. */
+async function revokeToken(env: Env, deps: Deps, accessToken: string): Promise<void> {
+  try {
+    await deps.fetch(githubRevokeUrl(env.GITHUB_CLIENT_ID), {
+      method: "DELETE",
+      headers: {
+        Accept: "application/vnd.github+json",
+        Authorization: `Basic ${btoa(`${env.GITHUB_CLIENT_ID}:${env.GITHUB_CLIENT_SECRET}`)}`,
+        "Content-Type": "application/json",
+        "User-Agent": USER_AGENT,
+        "X-GitHub-Api-Version": "2022-11-28",
+      },
+      body: JSON.stringify({ access_token: accessToken }),
+      redirect: "error",
+      signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
+    });
+  } catch {
+    // Ignored on purpose: the token was already discarded, and revoking is a second line of defence.
   }
 }
 

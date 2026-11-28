@@ -3,7 +3,7 @@
 
 import { pkceChallenge } from "../src/crypto.ts";
 import type { Env, ExecutionContext, RateLimiter } from "../src/types.ts";
-import { createWorker, GITHUB_TOKEN, GITHUB_USER } from "../src/worker.ts";
+import { createWorker, GITHUB_TOKEN, GITHUB_USER, githubRevokeUrl } from "../src/worker.ts";
 import { fakeD1, type FakeD1 } from "./d1.ts";
 
 export const SITE = "https://site.example";
@@ -27,7 +27,7 @@ export interface Call {
   init: RequestInit | undefined;
 }
 
-export function harness(o: { user?: GhUser; limiter?: RateLimiter; tokenStatus?: number; tokenBody?: unknown } = {}) {
+export function harness(o: { user?: GhUser; limiter?: RateLimiter; tokenStatus?: number; tokenBody?: unknown; userStatus?: number; revoke?: number | "throw" } = {}) {
   const db: FakeD1 = fakeD1();
   let clock = Date.UTC(2026, 10, 28, 12, 0, 0);
   const calls: Call[] = [];
@@ -40,7 +40,11 @@ export function harness(o: { user?: GhUser; limiter?: RateLimiter; tokenStatus?:
         status: o.tokenStatus ?? 200, headers: { "Content-Type": "application/json" },
       });
     }
-    if (url === GITHUB_USER) return new Response(JSON.stringify(user), { status: 200, headers: { "Content-Type": "application/json" } });
+    if (url === GITHUB_USER) return new Response(JSON.stringify(user), { status: o.userStatus ?? 200, headers: { "Content-Type": "application/json" } });
+    if (url === githubRevokeUrl("Iv1.fakeclientid")) {
+      if (o.revoke === "throw") throw new Error("network down");
+      return new Response(null, { status: o.revoke ?? 204 });
+    }
     return new Response("unexpected", { status: 599 });
   };
   const worker = createWorker({ fetch: ghFetch, now: () => clock });

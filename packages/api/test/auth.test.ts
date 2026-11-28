@@ -3,7 +3,7 @@
 
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { sha256 } from "../src/crypto.ts";
-import { GITHUB_AUTHORIZE, GITHUB_TOKEN, GITHUB_USER } from "../src/worker.ts";
+import { GITHUB_AUTHORIZE, GITHUB_TOKEN, GITHUB_USER, githubRevokeUrl } from "../src/worker.ts";
 import { safeReturnTo } from "../src/validate.ts";
 import { ACCESS_TOKEN, ALICE, API, BOB, challengeOf, CLIENT_SECRET, cookieValue, harness, setCookies, SITE } from "./helpers.ts";
 
@@ -196,7 +196,7 @@ describe("sessions (T3, T9)", () => {
     const userCalls = h.calls.filter((c) => c.url === GITHUB_USER);
     expect(userCalls).toHaveLength(1);
     expect(new Headers(userCalls[0].init?.headers).get("Authorization")).toBe(`Bearer ${ACCESS_TOKEN}`);
-    expect(h.calls).toHaveLength(2);
+    expect(h.calls).toHaveLength(3);
     expect(h.db.dump()).not.toContain(ACCESS_TOKEN);
     expect(h.db.dump()).not.toContain(CLIENT_SECRET);
     const seen = [await res.text(), ...res.headers.values()].join("\n");
@@ -291,4 +291,66 @@ describe("logout (T3)", () => {
     expect(res.status).toBe(403);
     expect((await h.get("/me", session)).status).toBe(200);
   });
+});
+
+describe("token revocation (T9)", () => {
+  const REVOKE = githubRevokeUrl("Iv1.fakeclientid");
+  const revokes = (h: ReturnType<typeof harness>) => h.calls.filter((c) => c.url === REVOKE);
+
+  test("after GET /user the token is revoked once, with Basic client auth and a JSON body", async () => {
+    const h = harness();
+    const { res } = await h.signIn();
+    expect(res.status).toBe(302);
+    const r = revokes(h);
+    expect(r).toHaveLength(1);
+    expect(h.calls.map((c) => c.url)).toEqual([GITHUB_TOKEN, GITHUB_USER, REVOKE]);
+    expect(REVOKE).toBe("https://api.github.com/applications/Iv1.fakeclientid/token");
+    const init = r[0].init!;
+    expect(init.method).toBe("DELETE");
+    expect(init.redirect).toBe("error");
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+    const hd = new Headers(init.headers);
+    expect(hd.get("Authorization")).toBe(`Basic ${btoa(`Iv1.fakeclientid:${CLIENT_SECRET}`)}`);
+    expect(hd.get("Accept")).toBe("application/vnd.github+json");
+    expect(hd.get("X-GitHub-Api-Version")).toBe("2022-11-28");
+    expect(hd.get("User-Agent")).toBe("gitforage-api");
+    expect(JSON.parse(String(init.body))).toEqual({ access_token: ACCESS_TOKEN });
+  });
+
+  test("the client id is URL-encoded in the revoke path", () => {
+    expect(githubRevokeUrl("a/b?c#d")).toBe("https://api.github.com/applications/a%2Fb%3Fc%23d/token");
+  });
+
+  test("the token is revoked even when GET /user fails", async () => {
+    const h = harness({ userStatus: 502 });
+    const { res } = await h.signIn();
+    expect(res.status).toBe(400);
+    expect(revokes(h)).toHaveLength(1);
+    expect(h.db.count("sessions")).toBe(0);
+  });
+
+  test("no token, no revoke call", async () => {
+    const h = harness({ tokenStatus: 401 });
+    await h.signIn();
+    expect(revokes(h)).toHaveLength(0);
+  });
+
+  for (const revoke of [500, "throw"] as const) {
+    test(`sign-in still succeeds when revoke ${revoke === "throw" ? "throws" : "returns 500"}, and nothing is logged`, async () => {
+      const spies = (["log", "info", "warn", "error", "debug"] as const).map((m) => spyOn(console, m));
+      try {
+        const h = harness({ revoke });
+        const { res, session } = await h.signIn();
+        expect(res.status).toBe(302);
+        expect(session).toMatch(/^[A-Za-z0-9_-]{43}$/);
+        expect(revokes(h)).toHaveLength(1);
+        expect((await h.get("/me", session)).status).toBe(200);
+        expect(h.db.dump()).not.toContain(ACCESS_TOKEN);
+        expect(await res.text()).not.toContain(ACCESS_TOKEN);
+        for (const s of spies) expect(s).not.toHaveBeenCalled();
+      } finally {
+        spies.forEach((s) => s.mockRestore());
+      }
+    });
+  }
 });

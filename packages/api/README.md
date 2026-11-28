@@ -16,6 +16,8 @@ This is the whole list. The schema is `migrations/0001_init.sql`.
 
 No email, no GitHub token, no IP addresses, no analytics. The Worker logs nothing.
 
+The GitHub token (T9) is used for one `GET /user` call and then revoked at GitHub with `DELETE /applications/{client_id}/token`, so it is dead and not only discarded. The revoke runs whether or not `/user` answered. It is best effort: if GitHub is down, sign-in still completes, and nothing about the token is logged.
+
 ## Routes
 
 All responses are JSON with `Content-Type: application/json`, `X-Content-Type-Options: nosniff` and `Cache-Control: no-store`.
@@ -23,7 +25,7 @@ All responses are JSON with `Content-Type: application/json`, `X-Content-Type-Op
 | Route | Does |
 |---|---|
 | `GET /auth/login?return_to=/path` | redirects to GitHub OAuth with a random `state` and PKCE S256, no scopes |
-| `GET /auth/callback` | checks `state` against its cookie (constant time) and the server row, exchanges the code, reads `GET /user` once, drops the token, sets `gf_session`, redirects to the site |
+| `GET /auth/callback` | checks `state` against its cookie (constant time) and the server row, exchanges the code, reads `GET /user` once, revokes the token at GitHub, sets `gf_session`, redirects to the site |
 | `POST /auth/logout` | deletes this session |
 | `POST /auth/logout-all` | deletes every session of the account |
 | `GET /me` | login, avatar URL, prefs and marks |
