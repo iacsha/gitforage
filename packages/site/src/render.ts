@@ -8,6 +8,7 @@ import {
 } from "@gitforage/core";
 import { href, html, trusted, type Html } from "./html.ts";
 import { localMarks, personalBar, personalList, pickDialog } from "./personalize.ts";
+import { accountControl, signinNotice, AVATAR_ORIGIN } from "./accounts.ts";
 import { REVIVAL_NOTE, SOURCE_LABELS, STRINGS } from "../assets/strings.js";
 import { ringShapes, ringSpec, ringWords } from "../assets/rings.js";
 import { fieldNote, noteHash } from "../assets/fieldnote.js";
@@ -79,14 +80,23 @@ const anchor = (full: string) => `r-${full.replace("/", "-")}`;
 /** The GitHub API origin the visitor's browser may call for "Use my GitHub stars". */
 export const GITHUB_API_ORIGIN = "https://api.github.com";
 
+/** Whether Keep and Leave it open issues on the portal repo (feedback.mode issues, with a known repo). */
+export const issueLinks = (ctx: SiteContext) => ctx.portal !== null && ctx.cfg.feedback.mode === "issues";
+
 /**
  * The Content-Security-Policy for every page. Analytics origins are added only when
  * configured. A page with the topic picker (`personalize`) may also connect to itself
  * (to read catalog.json) and to api.github.com (for the visitor's stars), nothing else.
+ * With site.accounts set, every page may also connect to that one API origin and show
+ * avatars from GitHub's avatar host; without it, nothing account-related is added.
  */
 export function csp(site: SiteConfig, o: { personalize?: boolean } = {}): string {
   const script = ["'self'"], img = ["'self'", "data:"], connect: string[] = [];
   if (o.personalize) connect.push("'self'", GITHUB_API_ORIGIN);
+  if (site.accounts) {
+    connect.push(site.accounts.api);
+    img.push(AVATAR_ORIGIN);
+  }
   if (site.analytics) {
     const endpoint = `https://${site.analytics.code}.goatcounter.com`;
     script.push(new URL(GOATCOUNTER_SCRIPT).origin);
@@ -152,7 +162,7 @@ export function page(ctx: SiteContext, o: { title: string; description: string; 
     html`<li><a href="${href(o.root + path)}"${key === o.nav ? trusted(' aria-current="page"') : ""}>${label}</a></li>`;
   const fullTitle = o.title === site.title ? site.title : `${o.title} · ${site.title}`;
   const doc = html`<!doctype html>
-<html lang="en" data-lang-default="${langPref(ctx.cfg).only ? "only" : "all"}" ${layoutAttrs(site)}>
+<html lang="en" data-lang-default="${langPref(ctx.cfg).only ? "only" : "all"}"${ctx.cfg.feedback.mode === "local" ? trusted(" data-feedback=\"local\"") : ""} ${layoutAttrs(site)}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -168,6 +178,7 @@ ${socialTags(ctx, { title: fullTitle, description: o.description, path: o.path }
 <link rel="alternate" type="application/atom+xml" title="${`${site.title} feed`}" href="${href(`${o.root}feed.xml`)}">
 <script src="${href(`${o.root}assets/site.js`)}" defer></script>
 ${o.personalize ? html`<script type="module" src="${href(`${o.root}assets/personalize.js`)}"></script>
+` : ""}${site.accounts ? html`<script type="module" src="${href(`${o.root}assets/account.js`)}"></script>
 ` : ""}${analyticsTag(site)}
 </head>
 <body>
@@ -185,15 +196,15 @@ ${link("archive", "archive/index.html", STRINGS.archiveNav)}
 ${link("about", "about.html", STRINGS.aboutNav)}
 </ul>
 </nav>
-${prefControls(ctx.cfg)}
+${prefControls(ctx.cfg)}${accountControl(site, o.path)}
 </div>
 </header>
 <main id="main" class="wrap" tabindex="-1">
-${o.body}
+${signinNotice(site)}${o.body}
 </main>
 <footer class="site-foot">
 <div class="wrap">
-<p class="foot-stamp">Field guide updated <time datetime="${ctx.updated}">${fmtDate(ctx.updated)}</time> · <a href="${href(`${o.root}feed.xml`)}">Atom feed</a> · <a href="${href(`${o.root}haul/index.html`)}">The Haul</a> · <a href="${href(`${o.root}about.html`)}">How scoring works</a> · <a href="${href(`${o.root}backtest.html`)}">Backtest (simulated)</a>${ctx.earlyFinds ? html` · <a href="${href(`${o.root}early-finds/index.html`)}">Found early</a>` : ""}</p>
+<p class="foot-stamp">Field guide updated <time datetime="${ctx.updated}">${fmtDate(ctx.updated)}</time> · <a href="${href(`${o.root}feed.xml`)}">Atom feed</a> · <a href="${href(`${o.root}haul/index.html`)}">The Haul</a> · <a href="${href(`${o.root}about.html`)}">How scoring works</a> · <a href="${href(`${o.root}backtest.html`)}">Backtest (simulated)</a>${ctx.earlyFinds ? html` · <a href="${href(`${o.root}early-finds/index.html`)}">Found early</a>` : ""}${site.accounts ? html` · <a href="${href(`${o.root}privacy.html`)}">Privacy</a>` : ""}</p>
 <p><a href="${href(RUN_YOUR_OWN_URL)}">Run your own gitforage</a> · <span class="keys">Keys: <kbd>j</kbd> and <kbd>k</kbd> move between cards, <kbd>Enter</kbd> opens one.</span></p>
 </div>
 </footer>
@@ -418,7 +429,7 @@ export function card(ctx: SiteContext, it: DigestItem, o: { health: boolean; fou
   const chips = it.reasons.filter((r) => r.points > 0 && r.text).slice(0, 4);
   const pushed = fmtDate(it.pushed_at);
   const found = o.found ? fmtDate(o.found) : "";
-  const actions = ctx.portal
+  const actions = issueLinks(ctx) && ctx.portal
     ? html`<div class="actions">
 <a class="btn btn-keep" href="${href(feedbackUrl(ctx.portal, "keep", it.full_name))}" aria-label="${`${STRINGS.keep} ${it.full_name}: opens a prefilled GitHub issue`}">${STRINGS.keep}</a>
 <a class="btn btn-skip" href="${href(feedbackUrl(ctx.portal, "skip", it.full_name))}" aria-label="${`${STRINGS.skip}: ${it.full_name}, opens a prefilled GitHub issue`}">${STRINGS.skip}</a>
@@ -453,7 +464,7 @@ ${pushed ? html`<li class="meta-pushed">${STRINGS.pushed} <time datetime="${it.p
 </ul>
 ${o.health ? healthLine(it) : ""}
 ${actions}
-${o.local ? html`${localMarks(it.full_name)}
+${o.local ? html`${localMarks(it.full_name, ctx.cfg.feedback.mode)}
 ` : ""}</article>
 </li>`;
 }
@@ -486,7 +497,7 @@ export function modePage(ctx: SiteContext, mode: Mode, latest: Digest | null): s
   const body = html`<h1>${MODE_TITLE[mode]}</h1>
 <p class="lede">${MODE_LEDE[mode]}</p>
 ${intro}
-${personal ? html`${personalBar()}
+${personal ? html`${personalBar(ctx.cfg.site.accounts !== null)}
 <div data-default-view>
 ${list}
 </div>
@@ -703,9 +714,13 @@ export function aboutPage(ctx: SiteContext): string {
   const repoLine = portal
     ? html`<p>This portal is built from <a href="${href(repoUrl(portal)!)}">${portal}</a>. Its interests file, its Keep and Leave it history and every past haul are in that repo.</p>`
     : "";
+  const accounts = cfg.site.accounts;
   const analytics = cfg.site.analytics
-    ? html`<p>Visits are counted with <a href="${href("https://github.com/arp242/goatcounter")}">GoatCounter</a>, which sets no cookies and collects no personal data. Nothing else on this site tracks you, and the site loads nothing from other hosts.</p>`
+    ? html`<p>Visits are counted with <a href="${href("https://github.com/arp242/goatcounter")}">GoatCounter</a>, which sets no cookies and collects no personal data. Nothing else on this site tracks you, and the site loads nothing from other hosts${accounts ? " except your GitHub avatar once you sign in" : ""}.</p>`
+    : accounts
+    ? html`<p>This site sets no cookies of its own and runs no analytics. It loads nothing from other hosts except your GitHub avatar once you sign in.</p>`
     : html`<p>This site sets no cookies, runs no analytics and loads nothing from other hosts.</p>`;
+  const marksWords = trusted(cfg.feedback.mode === "local" ? "Keep and Leave it" : "\"More like this\" and \"Hide\""); // fixed text
   const body = html`<h1>${STRINGS.aboutTitle}</h1>
 <p class="lede">This is a <a href="${href(PROJECT_URL)}">gitforage</a> portal, a small field guide to GitHub. Once a week it walks the topics below, looks closely at what is growing there, scores each find with plain rules, and brings home the ones it has not shown you before.</p>
 ${repoLine}
@@ -739,7 +754,9 @@ ${rules}
 </table>
 </div>
 <h2>Keep and Leave it</h2>
-${portal
+${cfg.feedback.mode === "local"
+    ? localMarksAbout(cfg)
+    : portal
     ? html`<p>The Keep and Leave it buttons open a prefilled GitHub issue on this portal's repo. A workflow reads the title, records the mark in <code>feedback.yml</code>, replies and closes the issue. Marks nudge the ranking of similar repos (same topics, owner or language) on later runs.</p>
 <p>${fb.visitors
       ? `Anyone with a GitHub account at least ${plural(fb.min_account_age_days, "day")} old can mark, up to ${plural(fb.max_per_user, "mark")} a day. A visitor's mark counts ${fb.visitor_weight} of an owner's, and only an owner's Leave it hides a repo.`
@@ -747,11 +764,23 @@ ${portal
     : html`<p>Keep and Leave it buttons appear once the portal knows its repo (<code>site.repo</code>, or the GitHub Action fills it in).</p>`}
 <h2>Privacy</h2>
 ${analytics}
-${cfg.site.personalize.enabled ? html`<p>"${STRINGS.pickPatch}" on the Discover page runs in your browser. Your picks, your "More like this" and "Hide" marks, and the topics found from your stars are kept in this browser's storage and nowhere else. "Use my GitHub stars" makes your browser ask GitHub's API for that user's public stars; gitforage never sees the username, and only the topics are kept. GitHub allows 60 such lookups an hour from one network.${cfg.site.analytics ? " When you pick a pack or a topic, its name is counted as a GoatCounter event; nothing you type is sent." : ""}</p>` : ""}
-<h2 id="run-your-own">Run your own</h2>
+${cfg.site.personalize.enabled ? html`<p>"${STRINGS.pickPatch}" on the Discover page runs in your browser. Your picks, your ${marksWords} marks, and the topics found from your stars are kept in this browser's storage${accounts ? " (or, once you sign in, on your account)" : " and nowhere else"}. "Use my GitHub stars" makes your browser ask GitHub's API for that user's public stars; gitforage never sees the username, and only the topics are kept. GitHub allows 60 such lookups an hour from one network.${cfg.site.analytics ? " When you pick a pack or a topic, its name is counted as a GoatCounter event; nothing you type is sent." : ""}</p>` : ""}
+${accounts ? html`<p>Signing in with GitHub is optional. It keeps your picks and marks on your account so they follow you to any device. <a href="${href("privacy.html")}">The privacy page</a> lists exactly what is stored, and lets you export or delete it.</p>
+` : ""}<h2 id="run-your-own">Run your own</h2>
 <p>gitforage is free and MIT licensed. Start your own field guide in about five minutes: create a repo from the gitforage template, describe your interests in <code>interests.yml</code>, and turn on GitHub Pages. A weekly GitHub Action does the rest; there is no server and no paid key.</p>
 <p><a class="btn" href="${href(RUN_YOUR_OWN_URL)}">Run your own gitforage</a></p>`;
   return page(ctx, { title: "About", description: "How this gitforage portal finds and scores projects", root: "", path: "about.html", nav: "about", body });
+}
+
+/** The Keep and Leave it section of the About page with feedback.mode local. */
+function localMarksAbout(cfg: Config): Html {
+  if (!cfg.site.personalize.enabled) {
+    return html`<p>Keep and Leave it are personal marks on this portal, and they appear on the Discover page when topic picking (<code>site.personalize</code>) is on. No issue is filed for them.</p>`;
+  }
+  return html`<p>Keep and Leave it are your own marks. On the Discover page, Keep lifts similar repos (same topics or language) and Leave it hides the repo, for you only. Nobody else sees them, and they do not change the ranking for other visitors. No GitHub issue is filed.</p>
+<p>${cfg.site.accounts
+    ? "Signed out, your marks stay in this browser. Signed in with GitHub, they are saved to your account so they follow you to any device."
+    : "Your marks stay in this browser's storage and nowhere else."}</p>`;
 }
 
 export const MODE_PAGES = MODE_PAGE;

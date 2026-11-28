@@ -6,3 +6,5 @@ export * from "./backtest.ts";
 export * from "./haul.ts";
 export * from "./personalize.ts";
 export * from "./earlyfinds.ts";
+export * from "./accounts.ts";
+export * from "./privacy.ts";

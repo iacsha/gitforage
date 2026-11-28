@@ -747,3 +747,21 @@ td:nth-child(2), td:nth-child(3) { white-space: nowrap; font-family: var(--mono)
 @media (forced-colors: active) {
   .local-btn, .pick, .pick-topic, .pick-x { border: 1px solid CanvasText; }
 }
+
+/* feedback.mode local: Keep and Leave it are the personal marks, styled as the card's actions. */
+:root[data-density="list"] .local-marks.actions { display: flex; }
+.local-marks.actions .local-btn { border-style: solid; }
+.local-marks.actions .local-btn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.local-marks.actions .local-btn[aria-pressed="true"]::before { content: "\2713\00a0"; font-weight: 700; }
+
+/* Optional sign-in (site.accounts). Hidden until account.js runs. */
+.account { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0; }
+.account-who { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; }
+.account-login { font-family: var(--mono); }
+.avatar { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--border); }
+.notice { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin: 1rem 0; padding: 0.6rem 0.9rem; background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--stamp); border-radius: var(--radius); }
+.merge { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; margin: 0 0 1rem; padding: 0.7rem 0.9rem; background: var(--surface); border: 1px solid var(--accent); border-radius: var(--radius); }
+.merge p { margin: 0; }
+.merge .pick-status { flex-basis: 100%; }
+.personal-hint { margin: 0; color: var(--muted); font-size: 0.85rem; }
+.privacy-list li { margin: 0.25rem 0; }

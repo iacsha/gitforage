@@ -44,10 +44,12 @@ See [`interests.example.yml`](../interests.example.yml). You need at least one o
 | `site.personalize.catalog.topics` | `[]` | More catalog topics, shown under "More topics" with your own `topics`. At most 150 catalog topics in all. |
 | `site.personalize.catalog.per_topic` | `25` | Candidates kept per topic in `catalog.json` (1 to 100), lowered automatically to fit the size budget. |
 | `site.personalize.packs` | `[]` | Starter packs: `{ id, name, topics }`, at most 24, topics from the catalog. |
+| `site.accounts.api` | off | The origin of a gitforage accounts API (`packages/api`), like `https://api.example.com`. Adds Sign in with GitHub, synced marks and picks, and `privacy.html`, and adds only that origin to the page CSP `connect-src` (plus GitHub's avatar host to `img-src`). Unset, nothing account-related renders. |
 | `feedback.visitors` | `true` | Accept Keep and Skip from people who are not owners or collaborators. |
 | `feedback.visitor_weight` | `0.25` | How much a visitor mark counts next to an owner mark (0 to 1). |
 | `feedback.max_per_user` | `3` | Most marks one person can add a day. Owners are not limited. |
 | `feedback.min_account_age_days` | `30` | Visitor accounts younger than this are ignored. |
+| `feedback.mode` | `issues` | `issues`: Keep and Leave it open a prefilled issue on the portal repo. `local`: they are each visitor's own marks (in their browser, or their account when signed in), shown on the Discover page with `site.personalize`, and no issue links render. |
 | `revival.enabled` | `false` | The Revival radar: in your topics, upstreams that are archived or have not been pushed for `dormancy_months`, carried on by a fork that is ahead of upstream, pushed in the last 180 days and has some traction. Shown on `revival.html` (the Revivals tab). Needs `topics`. |
 | `revival.dormancy_months` | `12` | No push for this many months (3 to 120), or archived, counts as dormant. |
 | `revival.max_candidates` | `10` | Upstreams examined afresh per run (1 to 50). Each costs at most 5 API calls; a check is reused from `state/revival.json` for 28 days. |

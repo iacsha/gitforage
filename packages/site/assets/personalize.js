@@ -12,12 +12,19 @@
 // - catalog.json, the URL, localStorage and GitHub's responses all go through the
 //   validators in personalize-core.js before use, and every read is size-capped.
 // - Without JavaScript none of this runs, and the server-rendered digest is the page.
+// - With site.accounts and a signed-in visitor, marks and picks are read from and written
+//   to the accounts API (account.js). A failed write falls back to this browser, so a mark
+//   is never lost, and the merge offer brings it over on a later visit.
 import * as core from "./personalize-core.js";
+import * as ac from "./account-core.js";
+import { account, send } from "./account.js";
 import { SOURCE_LABELS, STRINGS } from "./strings.js";
 import { ringShapes, ringSpec, ringWords } from "./rings.js";
 import { fieldNote } from "./fieldnote.js";
 
-const KEYS = { picks: "gitforage-picks", marks: "gitforage-marks", stars: "gitforage-stars" };
+const KEYS = { picks: "gitforage-picks", marks: "gitforage-marks", stars: "gitforage-stars", declined: "gitforage-merge-declined" };
+/** feedback.mode local: Keep and Leave it are the personal marks, with no issue links. */
+const LOCAL_MODE = document.documentElement.getAttribute("data-feedback") === "local";
 /** Cards added to the personalized list at a time. */
 const PAGE = 60;
 
@@ -171,6 +178,8 @@ function init() {
   let applied = { topics: [], pack: null };
   let pendingPack = null;
   let marks = core.readMarks(read(KEYS.marks));
+  /** The signed-in account ({ api, me }) once account() answers, else null: then marks and picks live in this browser. */
+  let synced = null;
   let ranked = [];
   let shown = 0;
 
@@ -186,6 +195,7 @@ function init() {
           const c = core.parseCatalog(text);
           if (!c) throw new Error("bad catalog");
           cat = c;
+          if (synced) enrichMarks();
           return c;
         })
         .catch(function (e) {
@@ -301,9 +311,14 @@ function init() {
         art.appendChild(actions);
       }
     }
-    const local = el("div", { class: "local-marks", "data-local-marks": "" });
-    local.appendChild(el("button", { type: "button", class: "local-btn", "data-local-mark": "keep", "aria-pressed": "false", "aria-label": "More like " + it.full_name + ", in this browser only" }, STRINGS.moreLikeThis));
-    local.appendChild(el("button", { type: "button", class: "local-btn", "data-local-mark": "skip", "aria-pressed": "false", "aria-label": "Hide " + it.full_name + ", in this browser only" }, STRINGS.hide));
+    const local = el("div", { class: LOCAL_MODE ? "local-marks actions" : "local-marks", "data-local-marks": "" });
+    if (LOCAL_MODE) {
+      local.appendChild(el("button", { type: "button", class: "btn btn-keep local-btn", "data-local-mark": "keep", "aria-pressed": "false", "aria-label": STRINGS.keep + " " + it.full_name + ": your own mark" }, STRINGS.keep));
+      local.appendChild(el("button", { type: "button", class: "btn btn-skip local-btn", "data-local-mark": "skip", "aria-pressed": "false", "aria-label": STRINGS.skip + ": " + it.full_name + ", your own mark" }, STRINGS.skip));
+    } else {
+      local.appendChild(el("button", { type: "button", class: "local-btn", "data-local-mark": "keep", "aria-pressed": "false", "aria-label": "More like " + it.full_name + ", in this browser only" }, STRINGS.moreLikeThis));
+      local.appendChild(el("button", { type: "button", class: "local-btn", "data-local-mark": "skip", "aria-pressed": "false", "aria-label": "Hide " + it.full_name + ", in this browser only" }, STRINGS.hide));
+    }
     art.appendChild(local);
     li.appendChild(art);
     paintMarks(li);
@@ -374,18 +389,133 @@ function init() {
     shareWrap.hidden = true;
   }
 
-  /** Apply a validated selection: save it, put it in the URL, and show it (or the default view). */
-  function applySelection(sel) {
+  /**
+   * Apply a validated selection: save it, put it in the URL, and show it (or the default
+   * view). Signed in, it is saved to the account instead; if that fails, to this browser.
+   * `fromAccount` marks a selection that is shown but not written to the account (read from it, or from a shared link).
+   */
+  function applySelection(sel, fromAccount) {
     applied = { topics: sel.topics.slice(0, core.LIMITS.selected), pack: sel.pack };
+    if (synced && !fromAccount) savePicksToAccount(applied);
+    else if (!synced) save(KEYS.picks, applied.topics.length ? core.writePicks(applied) : null);
     if (!applied.topics.length) {
-      save(KEYS.picks, null);
       replaceUrl("");
       showDefault();
       return;
     }
-    save(KEYS.picks, core.writePicks(applied));
     replaceUrl(core.queryFor(applied));
     renderPersonal();
+  }
+
+  function savePicksToAccount(sel) {
+    const a = synced;
+    send("PUT", "/me/prefs", ac.prefsBody(sel, a.me)).then(function (ok) {
+      if (ok) {
+        a.me.prefs = { topics: sel.topics.slice(), pack: sel.pack, settings: a.me.prefs ? a.me.prefs.settings : {} };
+        return;
+      }
+      // Quietly keep them here; the merge offer brings them over next time.
+      save(KEYS.picks, sel.topics.length ? core.writePicks(sel) : null);
+    });
+  }
+
+  // ---- Account sync ----------------------------------------------------------------
+
+  /** Fill the topics and language of account marks from the catalog, for the nudges. */
+  function enrichMarks() {
+    for (const k of Object.keys(marks)) {
+      if (marks[k].topics.length) continue;
+      const it = cat.items.find(function (x) { return x.full_name.toLowerCase() === k.toLowerCase(); });
+      if (it) marks[k] = Object.assign({}, marks[k], { topics: it.topics.slice(0, core.LIMITS.markTopics), language: it.language });
+    }
+  }
+
+  /** Keep one mark in this browser (a write to the account failed): it is never lost. */
+  function keepLocally(full, m) {
+    const local = ac.keepLocally(core.readMarks(read(KEYS.marks)), full, m);
+    save(KEYS.marks, Object.keys(local).length ? core.writeMarks(local) : null);
+  }
+
+  /** Save one repo's current mark (or its removal): to the account when signed in, else this browser. */
+  function persistMark(full) {
+    const m = marks[full];
+    if (!synced) {
+      save(KEYS.marks, Object.keys(marks).length ? core.writeMarks(marks) : null);
+      return;
+    }
+    const path = ac.markPath(full);
+    if (!path) return;
+    const req = m ? send("PUT", path, { mark: m.mark }) : send("DELETE", path);
+    req.then(function (ok) {
+      if (!ok && m) keepLocally(full, m);
+    });
+  }
+
+  const mergeBox = q("[data-merge]");
+  const hint = q("[data-signin-hint]");
+
+  /** Offer to bring this browser's marks and picks to the account. Never merges silently. */
+  function offerMerge(a) {
+    if (!mergeBox) return;
+    const local = core.readMarks(read(KEYS.marks));
+    const rawPicks = read(KEYS.picks);
+    const picksReady = rawPicks === null ? Promise.resolve(null) : loadCatalog().then(function (c) { return core.readPicks(rawPicks, c); }, function () { return null; });
+    picksReady.then(function (picks) {
+      const plan = ac.mergePlan(local, picks, a.me);
+      if (!plan.offer) return;
+      const sig = ac.mergeSignature(a.me.login, local, picks);
+      if (read(KEYS.declined) === sig) return;
+      q("[data-merge-text]").textContent = ac.mergeQuestion(plan);
+      const out = q("[data-merge-status]");
+      const yes = q("[data-merge-yes]");
+      const no = q("[data-merge-no]");
+      mergeBox.hidden = false;
+      no.onclick = function () {
+        save(KEYS.declined, sig);
+        mergeBox.hidden = true;
+        announce("Your marks stay in this browser.");
+      };
+      yes.onclick = async function () {
+        yes.disabled = true;
+        no.disabled = true;
+        out.textContent = "Bringing them over…";
+        /** @type {Record<string, any>} */
+        const failed = Object.create(null);
+        let sent = 0;
+        for (const [k, mark] of plan.send) {
+          const path = ac.markPath(k);
+          const ok = path ? await send("PUT", path, { mark: mark }) : false;
+          if (ok) {
+            sent++;
+            for (const x of Object.keys(marks)) if (x.toLowerCase() === k.toLowerCase()) delete marks[x];
+            marks[k] = local[k];
+          } else failed[k] = local[k];
+        }
+        let picksFailed = false;
+        if (plan.picks) {
+          const ok = await send("PUT", "/me/prefs", ac.prefsBody(plan.picks, a.me));
+          if (ok) {
+            a.me.prefs = { topics: plan.picks.topics.slice(), pack: plan.picks.pack, settings: a.me.prefs ? a.me.prefs.settings : {} };
+            if (!window.location.search) loadCatalog().then(function (c) { applySelection(core.cleanSelection(plan.picks.topics, plan.picks.pack, c), true); }, function () {});
+          } else picksFailed = true;
+        }
+        // The merged local copy is cleared; only what failed to send stays here.
+        const left = Object.keys(failed).length;
+        save(KEYS.marks, left ? core.writeMarks(failed) : null);
+        if (!picksFailed) save(KEYS.picks, null);
+        for (const li of all("[data-repo]")) paintMarks(li);
+        paintMarksCount();
+        if (!personal.hidden) renderPersonal();
+        if (left || picksFailed) {
+          out.textContent = "Some could not be sent just now and stay in this browser. You will be asked again next time.";
+          yes.disabled = false;
+          no.disabled = false;
+        } else {
+          mergeBox.hidden = true;
+          announce(sent ? "Brought " + plural(sent, "mark") + " to your account." : "Your account already had these marks.");
+        }
+      };
+    });
   }
 
   // ---- Local marks -----------------------------------------------------------------
@@ -402,7 +532,10 @@ function init() {
 
   function paintMarksCount() {
     const n = Object.keys(marks).length;
-    marksCount.textContent = n ? plural(n, "repo") + " marked in this browser." : "No marks yet.";
+    const where = synced ? " marked on your account." : " marked in this browser.";
+    marksCount.textContent = n ? plural(n, "repo") + where : "No marks yet.";
+    const clear = q("[data-marks-clear]");
+    if (clear) clear.hidden = !!synced;
   }
 
   function markFacts(full, li) {
@@ -423,14 +556,15 @@ function init() {
     else {
       const f = markFacts(full, li);
       delete marks[full]; // re-adding puts it last, so the cap drops the oldest marks
-      marks[full] = { mark: kind, topics: f.topics, language: f.language };
+      marks[full] = { mark: kind, topics: f.topics, language: f.language, at: Date.now() };
     }
-    save(KEYS.marks, Object.keys(marks).length ? core.writeMarks(marks) : null);
-    marks = core.readMarks(read(KEYS.marks) || core.writeMarks(marks));
+    persistMark(full);
+    if (!synced) marks = core.readMarks(read(KEYS.marks) || core.writeMarks(marks));
     for (const x of all('[data-repo]')) if (x.getAttribute("data-repo") === full) paintMarks(x);
     paintMarksCount();
     const m = marks[full];
-    announce(m ? (m.mark === "skip" ? "Hidden " + full + " in this browser. Clear your local marks under " + STRINGS.pickPatch + " to undo." : "Marked " + full + ": more like this, in this browser.") : "Mark removed from " + full + ".");
+    const where = synced ? " on your account" : " in this browser";
+    announce(m ? (m.mark === "skip" ? "Hidden " + full + where + "." + (synced ? " Press " + STRINGS.skip + " again to undo." : " Clear your local marks under " + STRINGS.pickPatch + " to undo.") : (LOCAL_MODE ? "Kept " + full + where + "." : "Marked " + full + ": more like this," + where + ".")) : "Mark removed from " + full + ".");
     if (!personal.hidden) {
       const keepShown = shown;
       renderPersonal();
@@ -705,7 +839,8 @@ function init() {
       const r = core.parsePatchFile(got[0], got[1]);
       if (!r.ok) { patchStatus.textContent = PATCH_ERRORS[r.error] || PATCH_ERRORS.read; return; }
       marks = core.mergeMarks(marks, r.marks);
-      save(KEYS.marks, Object.keys(marks).length ? core.writeMarks(marks) : null);
+      if (synced) for (const k of Object.keys(r.marks)) persistMark(k);
+      else save(KEYS.marks, Object.keys(marks).length ? core.writeMarks(marks) : null);
       for (const li of all("[data-repo]")) paintMarks(li);
       paintMarksCount();
       if (r.selection.topics.length) {
@@ -749,18 +884,40 @@ function init() {
 
   // ---- Start ------------------------------------------------------------------------
 
-  for (const li of all("[data-default-view] [data-repo]")) paintMarks(li);
-  for (const m of all("[data-local-marks]")) m.hidden = false;
-  bar.hidden = false;
-  // Fetch the catalog at load only when the URL or a saved choice asks for a personal view.
-  if (window.location.search || read(KEYS.picks) !== null) {
-    loadCatalog().then(function (c) {
-      const sel = core.parseParams(window.location.search, c) || core.readPicks(read(KEYS.picks), c);
-      if (sel) applySelection(sel);
-      else if (read(KEYS.picks) !== null) save(KEYS.picks, null);
-    }, function () {
-      announce("Your picked topics could not be loaded; showing the default view.");
-    });
+  // Signed in, the account's marks and picks are used; signed out (or the API is
+  // unreachable), this browser's, as without accounts. account() answers at once when
+  // the portal has no accounts.
+  account().then(function (a) {
+    if (a) {
+      synced = a;
+      marks = ac.toLocalMarks(a.me.marks, cat ? cat.items : []);
+    } else if (hint) hint.hidden = false;
+    start(a);
+  });
+
+  function start(a) {
+    for (const li of all("[data-default-view] [data-repo]")) paintMarks(li);
+    for (const m of all("[data-local-marks]")) m.hidden = false;
+    bar.hidden = false;
+    const accountPicks = a && a.me.prefs && a.me.prefs.topics.length ? a.me.prefs : null;
+    // Fetch the catalog at load only when the URL or a saved choice asks for a personal view.
+    if (window.location.search || accountPicks || (!a && read(KEYS.picks) !== null)) {
+      loadCatalog().then(function (c) {
+        const fromUrl = core.parseParams(window.location.search, c);
+        if (fromUrl) applySelection(fromUrl, !!a); // a shared link is shown, not written over the account's picks
+        else if (accountPicks) {
+          const sel = core.cleanSelection(accountPicks.topics, accountPicks.pack, c);
+          if (sel.topics.length) applySelection(sel, true);
+        } else if (!a) {
+          const sel = core.readPicks(read(KEYS.picks), c);
+          if (sel) applySelection(sel, false);
+          else if (read(KEYS.picks) !== null) save(KEYS.picks, null);
+        }
+      }, function () {
+        announce("Your picked topics could not be loaded; showing the default view.");
+      });
+    }
+    if (a) offerMerge(a);
   }
 }
 

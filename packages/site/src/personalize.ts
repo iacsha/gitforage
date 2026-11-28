@@ -75,14 +75,29 @@ const CLOSE_ICON = trusted(icon(`<path d="M6 6l12 12M18 6L6 18"/>`));
  * The bar above the Discover list: the "Pick your topics" button, the summary, Copy
  * link and Reset. Hidden until personalize.js runs, so it never shows without JavaScript.
  */
-export function personalBar(): Html {
-  return html`<div class="personal-bar" data-personal-bar hidden>
+export function personalBar(accounts = false): Html {
+  return html`${accounts ? mergePrompt() : ""}<div class="personal-bar" data-personal-bar hidden>
 <button type="button" class="pref-btn pick-open" data-pick-open aria-haspopup="dialog" aria-controls="pick-dialog">${PICK_ICON}<span>${STRINGS.pickPatch}</span></button>
 <p class="personal-summary" data-personal-summary aria-live="polite" aria-atomic="true"></p>
 <button type="button" class="filter-clear" data-copy-link hidden>Copy link</button>
 <button type="button" class="filter-clear" data-personal-reset hidden>Reset to the default view</button>
 <label class="share-url" data-share-wrap hidden><span class="sr-only">Link to this view</span> <input type="text" readonly data-share-url></label>
-</div>`;
+${accounts ? html`<p class="personal-hint" data-signin-hint hidden>Sign in to keep these on every device.</p>
+` : ""}</div>`;
+}
+
+/**
+ * The merge offer, shown by personalize.js the first time a visitor is signed in while
+ * this browser holds marks or picks. Nothing merges until they press "Bring them".
+ */
+export function mergePrompt(): Html {
+  return html`<section class="merge" data-merge aria-labelledby="merge-text" hidden>
+<p id="merge-text" data-merge-text></p>
+<button type="button" class="btn btn-keep" data-merge-yes>Bring them</button>
+<button type="button" class="btn" data-merge-no>Not now</button>
+<p class="pick-status" role="status" aria-live="polite" data-merge-status></p>
+</section>
+`;
 }
 
 /** The personalized list, filled by personalize.js. Empty and hidden in the page itself. */
@@ -161,8 +176,18 @@ ${groups}
 </dialog>`;
 }
 
-/** The local Keep/Skip buttons on a card ("More like this" and "Hide", this browser only). Hidden until personalize.js runs. */
-export function localMarks(full: string): Html {
+/**
+ * The personal mark buttons on a card. With feedback.mode issues they sit beside the
+ * issue links as "More like this" and "Hide"; with local they are Keep and Leave it
+ * themselves. Hidden until personalize.js runs.
+ */
+export function localMarks(full: string, mode: "issues" | "local" = "issues"): Html {
+  if (mode === "local") {
+    return html`<div class="local-marks actions" data-local-marks hidden>
+<button type="button" class="btn btn-keep local-btn" data-local-mark="keep" aria-pressed="false" aria-label="${`${STRINGS.keep} ${full}: your own mark`}">${STRINGS.keep}</button>
+<button type="button" class="btn btn-skip local-btn" data-local-mark="skip" aria-pressed="false" aria-label="${`${STRINGS.skip}: ${full}, your own mark`}">${STRINGS.skip}</button>
+</div>`;
+  }
   return html`<div class="local-marks" data-local-marks hidden>
 <button type="button" class="local-btn" data-local-mark="keep" aria-pressed="false" aria-label="${`More like ${full}, in this browser only`}">More like this</button>
 <button type="button" class="local-btn" data-local-mark="skip" aria-pressed="false" aria-label="${`Hide ${full}, in this browser only`}">Hide</button>

@@ -60,7 +60,7 @@ export const LIMITS = {
  *   topics: string[], groups: Group[], packs: Pack[], spoken: string[], drop_undetected: boolean, analytics: boolean,
  *   items: Item[] }} Catalog
  * @typedef {{ topics: string[], pack: string | null }} Selection
- * @typedef {{ mark: "keep" | "skip", topics: string[], language: string | null }} Mark
+ * @typedef {{ mark: "keep" | "skip", topics: string[], language: string | null, at?: number }} Mark
  * @typedef {Record<string, Mark>} Marks
  * @typedef {{ item: Item, score: number, hits: string[], reasons: Reason[] }} Ranked
  */
@@ -305,6 +305,9 @@ export function readMarks(raw) {
       topics: strings(m.topics, isTopic, LIMITS.markTopics),
       language: typeof m.language === "string" && LANGUAGE_RE.test(m.language) ? m.language : null,
     };
+    // When the mark was made (epoch ms), so a sign-in merge can tell which side is newer.
+    const at = num(m.at, 1, 8.64e15);
+    if (at !== null) out[k].at = Math.floor(at);
     n++;
   }
   return out;

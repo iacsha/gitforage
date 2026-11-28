@@ -116,6 +116,8 @@ export interface SiteConfig {
   layout: LayoutConfig;
   /** Browser-side personalization of the Discover page: a topic catalog, starter packs, the visitor's stars. */
   personalize: PersonalizeConfig;
+  /** Optional sign-in through the gitforage accounts API (packages/api). Null (the default) renders nothing account-related. */
+  accounts: { api: string } | null;
 }
 
 export interface TopicGroup { name: string; topics: string[] }
@@ -170,9 +172,31 @@ export interface FeedbackConfig {
   max_per_user: number;
   /** Visitor accounts younger than this many days are ignored. */
   min_account_age_days: number;
+  /**
+   * issues (default): Keep and Leave it open a prefilled issue on the portal repo, as v1 does.
+   * local: they are the visitor's own marks (this browser, or their account when signed in), and no issue links render.
+   */
+  mode: FeedbackMode;
 }
 
-export const DEFAULT_FEEDBACK: FeedbackConfig = { visitors: true, visitor_weight: 0.25, max_per_user: 3, min_account_age_days: 30 };
+export const FEEDBACK_MODES = ["issues", "local"] as const;
+export type FeedbackMode = (typeof FEEDBACK_MODES)[number];
+export const DEFAULT_FEEDBACK: FeedbackConfig = { visitors: true, visitor_weight: 0.25, max_per_user: 3, min_account_age_days: 30, mode: "issues" };
+
+/** An https origin only (scheme and host, no path, port, credentials, query or fragment), or null. */
+export function httpsOrigin(v: unknown): string | null {
+  if (typeof v !== "string" || v.length > 200) return null;
+  let u: URL;
+  try {
+    u = new URL(v);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:" || u.username || u.password || u.port || u.search || u.hash || u.pathname !== "/") return null;
+  if (!/^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?)+$/.test(u.hostname)) return null;
+  const origin = `https://${u.hostname}`;
+  return v === origin || v === origin + "/" ? origin : null;
+}
 const GOATCOUNTER_CODE_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
 /** LLM endpoints: https, or plain http to this machine (local Ollama). No credentials in the URL. */
@@ -537,10 +561,10 @@ export function validateConfig(raw: unknown, source = "interests.yml"): Config {
   }
 
   const si = c.section(raw.site, "site");
-  c.unknownKeys(si, ["repo", "title", "tag", "url", "analytics", "layout", "personalize"], "site");
+  c.unknownKeys(si, ["repo", "title", "tag", "url", "analytics", "layout", "personalize", "accounts"], "site");
   const site: SiteConfig = {
     repo: null, title: "gitforage", tag: null, url: null, analytics: null, layout: { ...DEFAULT_LAYOUT, fields: { ...DEFAULT_LAYOUT.fields } },
-    personalize: { ...DEFAULT_PERSONALIZE },
+    personalize: { ...DEFAULT_PERSONALIZE }, accounts: null,
   };
   if (si.repo !== undefined && si.repo !== null && si.repo !== "") {
     if (typeof si.repo !== "string" || !REPO_RE.test(si.repo) || !isSafeFullName(si.repo)) c.err("site.repo", "must look like owner/repo");
@@ -585,6 +609,13 @@ export function validateConfig(raw: unknown, source = "interests.yml"): Config {
   if (si.personalize !== undefined && si.personalize !== null) {
     site.personalize = personalizeSection(c, si.personalize, topics, exclude.topics);
   }
+  if (si.accounts !== undefined && si.accounts !== null) {
+    const ac = c.section(si.accounts, "site.accounts");
+    c.unknownKeys(ac, ["api"], "site.accounts");
+    const api = httpsOrigin(ac.api);
+    if (!api) c.err("site.accounts.api", "must be the accounts API origin, like https://api.example.com (https, no path, port or query)");
+    else site.accounts = { api };
+  }
 
   const fbk = c.section(raw.feedback, "feedback");
   c.unknownKeys(fbk, Object.keys(DEFAULT_FEEDBACK), "feedback");
@@ -596,6 +627,10 @@ export function validateConfig(raw: unknown, source = "interests.yml"): Config {
   feedback.visitor_weight = c.num(fbk.visitor_weight, "feedback.visitor_weight", DEFAULT_FEEDBACK.visitor_weight);
   if (feedback.visitor_weight < 0 || feedback.visitor_weight > 1) c.err("feedback.visitor_weight", "must be between 0 and 1");
   feedback.max_per_user = c.int(fbk.max_per_user, "feedback.max_per_user", DEFAULT_FEEDBACK.max_per_user, 1, 100);
+  if (fbk.mode !== undefined && fbk.mode !== null) {
+    if (!(FEEDBACK_MODES as readonly unknown[]).includes(fbk.mode)) c.err("feedback.mode", "must be issues or local");
+    else feedback.mode = fbk.mode as FeedbackMode;
+  }
   feedback.min_account_age_days = c.int(fbk.min_account_age_days, "feedback.min_account_age_days", DEFAULT_FEEDBACK.min_account_age_days, 0, 3650);
 
   const rv = c.section(raw.revival, "revival");
