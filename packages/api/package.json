@@ -1,0 +1,12 @@
+{
+  "name": "@gitforage/api",
+  "version": "0.0.1",
+  "description": "gitforage accounts API: a Cloudflare Worker with GitHub sign-in, prefs and marks in D1",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "src/worker.ts",
+  "exports": {
+    ".": "./src/worker.ts"
+  }
+}

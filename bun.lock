@@ -9,6 +9,10 @@
         "typescript": "7.0.2",
       },
     },
+    "packages/api": {
+      "name": "@gitforage/api",
+      "version": "0.0.1",
+    },
     "packages/cli": {
       "name": "gitforage",
       "version": "0.0.1",
@@ -47,6 +51,8 @@
     },
   },
   "packages": {
+    "@gitforage/api": ["@gitforage/api@workspace:packages/api"],
+
     "@gitforage/core": ["@gitforage/core@workspace:packages/core"],
 
     "@gitforage/notify": ["@gitforage/notify@workspace:packages/notify"],

@@ -34,6 +34,8 @@ packages/cli      gitforage preview | run | site | feedback | notify | early-fin
 packages/site     static portal (density, sort and filters, the topic picker
                   and catalog.json) and Atom feed
 packages/notify   notifiers: ntfy, Telegram, webhooks (JSON, Slack, Discord)
+packages/api      accounts API (Cloudflare Worker + D1): GitHub sign-in, synced
+                  prefs and marks, export and delete. Not deployed yet
 template/         what a portal repo starts from: interests.yml, feedback.yml,
                   the forage, feedback and early-finds workflows
 demo/             the public demo portal's interests
