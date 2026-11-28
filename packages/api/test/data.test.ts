@@ -221,7 +221,7 @@ describe("marks (T6, T7)", () => {
     const { h, session } = await signedIn();
     expect((await h.write("/me/marks/octo-org/demo-repo", "PUT", session, { mark: "keep" })).status).toBe(200);
     expect((await h.write("/me/marks/Octo-Org/Demo-Repo", "PUT", session, { mark: "skip" })).status).toBe(200);
-    expect((await (await h.get("/me", session)).json()).marks).toEqual({ "Octo-Org/Demo-Repo": "skip" });
+    expect((await (await h.get("/me", session)).json()).marks).toEqual({ "Octo-Org/Demo-Repo": { mark: "skip", updated_at: new Date(h.now()).toISOString() } });
     for (const body of [{ mark: "like" }, { mark: "keep", extra: 1 }, {}, { mark: 1 }, ["keep"], JSON.stringify("keep")]) {
       expect((await h.write("/me/marks/octo-org/other", "PUT", session, body)).status).toBe(422);
     }
@@ -291,7 +291,7 @@ describe("isolation (T10)", () => {
     await h.write("/me/marks/bob-org/b", "PUT", b, { mark: "skip" });
     await h.write("/me/prefs", "PUT", b, { topics: ["go"] });
     const meA = await (await h.get("/me", a)).json();
-    expect(meA).toEqual({ login: ALICE.login, avatar_url: ALICE.avatar_url, prefs: null, marks: { "alice-org/a": "keep" } });
+    expect(meA).toEqual({ login: ALICE.login, avatar_url: ALICE.avatar_url, prefs: null, marks: { "alice-org/a": { mark: "keep", updated_at: new Date(h.now()).toISOString() } } });
     const exA = await (await h.get("/me/export", a)).text();
     expect(exA).not.toContain("bob-org");
     expect(exA).not.toContain(BOB.login);

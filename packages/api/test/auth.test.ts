@@ -7,6 +7,13 @@ import { GITHUB_AUTHORIZE, GITHUB_TOKEN, GITHUB_USER, githubRevokeUrl } from "..
 import { safeReturnTo } from "../src/validate.ts";
 import { ACCESS_TOKEN, ALICE, API, BOB, challengeOf, CLIENT_SECRET, cookieValue, harness, setCookies, SITE } from "./helpers.ts";
 
+/** A failed callback: a redirect to the fixed failure page, nothing reflected, no session. */
+function expectFailed(res: Response) {
+  expect(res.status).toBe(302);
+  expect(res.headers.get("Location")).toBe(`${SITE}/?signin=failed`);
+  expect(cookieValue(res, "gf_session")).toBeNull();
+}
+
 describe("login (T1, T9)", () => {
   test("redirects to GitHub with state, PKCE S256, the exact callback and no scope", async () => {
     const h = harness();
@@ -62,7 +69,7 @@ describe("login (T1, T9)", () => {
 
 describe("callback state checks (T1)", () => {
   const noSession = (res: Response) => {
-    expect(res.status).toBe(400);
+    expectFailed(res);
     expect(cookieValue(res, "gf_session")).toBeNull();
     expect(setCookies(res).some((c) => c.startsWith("gf_oauth=;") && c.includes("Max-Age=0"))).toBe(true);
   };
@@ -116,7 +123,7 @@ describe("callback state checks (T1)", () => {
     for (const o of [{ tokenStatus: 401 }, { tokenBody: { error: "bad_verification_code" } }]) {
       const h = harness(o);
       const r = await h.signIn();
-      expect(r.res.status).toBe(400);
+      expectFailed(r.res);
       expect(h.db.count("users")).toBe(0);
       expect(h.db.count("sessions")).toBe(0);
     }
@@ -125,9 +132,9 @@ describe("callback state checks (T1)", () => {
   test("a malformed GitHub user is refused; a foreign avatar host is dropped", async () => {
     const h = harness();
     h.setUser({ id: "1001", login: "x" });
-    expect((await h.signIn()).res.status).toBe(400);
+    expectFailed((await h.signIn()).res);
     h.setUser({ id: 7, login: "bad login" });
-    expect((await h.signIn()).res.status).toBe(400);
+    expectFailed((await h.signIn()).res);
     h.setUser({ id: 7, login: "test-user-c", avatar_url: "https://evil.example/a.png" });
     expect((await h.signIn()).res.status).toBe(302);
     expect(h.db.sqlite.query("SELECT avatar_url FROM users WHERE github_id = 7").get()).toEqual({ avatar_url: "" });
@@ -324,7 +331,7 @@ describe("token revocation (T9)", () => {
   test("the token is revoked even when GET /user fails", async () => {
     const h = harness({ userStatus: 502 });
     const { res } = await h.signIn();
-    expect(res.status).toBe(400);
+    expectFailed(res);
     expect(revokes(h)).toHaveLength(1);
     expect(h.db.count("sessions")).toBe(0);
   });
@@ -353,4 +360,15 @@ describe("token revocation (T9)", () => {
       }
     });
   }
+});
+
+describe("failed sign-in lands on a fixed page (T2)", () => {
+  test("hostile query values are never reflected into the redirect", async () => {
+    const h = harness();
+    const { state } = await h.start("https://evil.example/");
+    const res = await h.call(`/auth/callback?code=${encodeURIComponent("<x>")}&state=${state}&error=${encodeURIComponent("https://evil.example")}`, { headers: { Cookie: `gf_oauth=${state}` } });
+    expectFailed(res);
+    expect(await res.text()).not.toContain("evil.example");
+    expect(setCookies(res).some((c) => c.startsWith("gf_oauth=;"))).toBe(true);
+  });
 });

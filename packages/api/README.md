@@ -25,10 +25,10 @@ All responses are JSON with `Content-Type: application/json`, `X-Content-Type-Op
 | Route | Does |
 |---|---|
 | `GET /auth/login?return_to=/path` | redirects to GitHub OAuth with a random `state` and PKCE S256, no scopes |
-| `GET /auth/callback` | checks `state` against its cookie (constant time) and the server row, exchanges the code, reads `GET /user` once, revokes the token at GitHub, sets `gf_session`, redirects to the site |
+| `GET /auth/callback` | checks `state` against its cookie (constant time) and the server row, exchanges the code, reads `GET /user` once, revokes the token at GitHub, sets `gf_session`, redirects to the site. Any failure redirects to the fixed page `{SITE_ORIGIN}/?signin=failed`, with nothing from the request reflected |
 | `POST /auth/logout` | deletes this session |
 | `POST /auth/logout-all` | deletes every session of the account |
-| `GET /me` | login, avatar URL, prefs and marks |
+| `GET /me` | login, avatar URL, prefs, and marks as `{ "owner/repo": { "mark", "updated_at" } }` |
 | `PUT /me/prefs` | `{ "topics": [...], "pack": "id" or null, "settings": {...} }`, strict schema |
 | `PUT /me/marks/:owner/:repo` | `{ "mark": "keep" }` or `"skip"` |
 | `DELETE /me/marks/:owner/:repo` | removes the mark |

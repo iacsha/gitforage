@@ -19,6 +19,8 @@ export const GITHUB_TOKEN = "https://github.com/login/oauth/access_token";
 export const GITHUB_USER = "https://api.github.com/user";
 const USER_AGENT = "gitforage-api";
 const GITHUB_TIMEOUT_MS = 10_000;
+/** Where a failed sign-in lands on the site. A fixed path: no request input is reflected. */
+export const SIGNIN_FAILED_PATH = "/?signin=failed";
 const CODE_RE = /^[A-Za-z0-9_-]{1,128}$/;
 const WRITE_METHODS = new Set(["POST", "PUT", "DELETE"]);
 const PREFLIGHT_METHODS = ["GET", "POST", "PUT", "DELETE"];
@@ -176,7 +178,8 @@ async function login(req: Request, url: URL, env: Env, deps: Deps): Promise<Resp
 
 /** T1/T3/T9: check state, exchange the code with the PKCE verifier, read the user once, drop the token. */
 async function callback(req: Request, url: URL, env: Env, deps: Deps): Promise<Response> {
-  const fail = (code: string) => error(400, code, [clearStateCookie()]);
+  // Any failure sends the browser back to a fixed page on the site; nothing from the request is reflected.
+  const fail = (_why: string) => redirect(env.SITE_ORIGIN + SIGNIN_FAILED_PATH, [clearStateCookie()]);
   const state = url.searchParams.get("state");
   const code = url.searchParams.get("code");
   const cookieState = readCookie(req, STATE_COOKIE);
@@ -319,10 +322,10 @@ async function me(env: Env, s: Session): Promise<Response> {
     .first<{ login: string; avatar_url: string }>();
   if (!user) return error(401, "unauthenticated", [clearSessionCookie()]);
   const prefs = await readPrefs(env, s.github_id);
-  const { results } = await env.DB.prepare("SELECT full_name, mark FROM marks WHERE github_id = ? ORDER BY full_name")
-    .bind(s.github_id).all<{ full_name: string; mark: string }>();
-  const marks: Record<string, string> = {};
-  for (const r of results) marks[r.full_name] = r.mark;
+  const { results } = await env.DB.prepare("SELECT full_name, mark, updated_at FROM marks WHERE github_id = ? ORDER BY full_name")
+    .bind(s.github_id).all<{ full_name: string; mark: string; updated_at: number }>();
+  const marks: Record<string, { mark: string; updated_at: string }> = {};
+  for (const r of results) marks[r.full_name] = { mark: r.mark, updated_at: iso(r.updated_at) };
   return json(200, { login: user.login, avatar_url: user.avatar_url, prefs: prefs ? parseStored(prefs.json) : null, marks });
 }
 
