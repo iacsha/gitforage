@@ -22,7 +22,7 @@ concurrency:
 
 env:
   GITFORAGE_REPO: iacsha/gitforage
-  GITFORAGE_SHA: "486f6a84b4b2ba56a94b61648b52ed2eed03070a"
+  GITFORAGE_SHA: "8dfdedba8cfca927f930f784adc66b3cf704af78"
 
 jobs:
   feedback:
