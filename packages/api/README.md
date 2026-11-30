@@ -66,7 +66,7 @@ Nothing here has been deployed. These steps need the Cloudflare account and the 
 1. Create the database: `bunx wrangler d1 create gitforage-accounts`, then put the printed id into `database_id` in `wrangler.toml`.
 2. Apply the schema: `bunx wrangler d1 migrations apply gitforage-accounts --remote`.
 3. Create the GitHub OAuth App on the iacsha account: name `gitforage`, homepage `https://gitforage.dev`, callback `https://api.gitforage.dev/auth/callback`. For the preview run, a second app with the `workers.dev` callback avoids editing the real one.
-4. Set the secrets: `bunx wrangler secret put GITHUB_CLIENT_ID` and `bunx wrangler secret put GITHUB_CLIENT_SECRET`. They never go in the repo.
+4. Put the OAuth client id in `[vars]` in wrangler.toml (it is public), and set the secret with `bunx wrangler secret put GITHUB_CLIENT_SECRET`. The secret never goes in the repo.
 5. Optional: uncomment the `[[ratelimits]]` block and choose a namespace id.
 6. Preview: `bunx wrangler deploy` with `workers_dev = true`, set `API_ORIGIN` to the `workers.dev` URL for that run, and walk the sign-in flow. The site cannot use the session from there, because a `workers.dev` cookie is cross-site to gitforage.dev; the preview checks the auth flow, export and delete with direct requests.
 7. Custom domain: once gitforage.dev is on Cloudflare, uncomment the `routes` line, set `workers_dev = false`, restore `API_ORIGIN = "https://api.gitforage.dev"`, and deploy again.

@@ -1,6 +1,5 @@
 # gitforage accounts API. Placeholders only: no account id and no secrets live here.
 # Secrets are set with `wrangler secret put` (see README.md):
-#   GITHUB_CLIENT_ID      the GitHub OAuth App client id
 #   GITHUB_CLIENT_SECRET  the GitHub OAuth App client secret
 name = "gitforage-api"
 main = "src/worker.ts"
@@ -11,19 +10,19 @@ workers_dev = true
 [vars]
 SITE_ORIGIN = "https://gitforage.dev"
 API_ORIGIN = "https://api.gitforage.dev"
+GITHUB_CLIENT_ID = "Ov23liQ4sLsHyaNFSOql"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "gitforage-accounts"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "45f85650-2ccd-4335-a741-5da99ba555e2"
 migrations_dir = "migrations"
 
 # Optional write rate limit (the Worker skips limiting when this binding is absent).
-# Uncomment and pick a namespace id for the account.
-# [[ratelimits]]
-# name = "RATE_LIMITER"
-# namespace_id = "REPLACE_WITH_NAMESPACE_ID"
-# simple = { limit = 60, period = 60 }
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1001"
+simple = { limit = 60, period = 60 }
 
 # Uncomment once the gitforage.dev zone is on Cloudflare.
 # routes = [{ pattern = "api.gitforage.dev", custom_domain = true }]
