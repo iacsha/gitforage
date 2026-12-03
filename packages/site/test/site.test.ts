@@ -43,11 +43,11 @@ function foreignSvg(body: string): string[] {
   const main = body.slice(body.indexOf("<main"));
   const bad: string[] = [];
   for (const [svg] of main.matchAll(/<svg\b[\s\S]*?<\/svg>/g)) {
-    if (!/^<svg class="(ring-svg|map-svg)"/.test(svg)) bad.push(svg.slice(0, 60));
-    for (const [, tag] of svg.matchAll(/<([a-zA-Z]+)\b/g)) if (!["svg", "circle", "g", "path", "a", "ellipse", "text"].includes(tag)) bad.push(tag);
+    if (!/^<svg class="(ring-svg|map-svg|icon)"/.test(svg)) bad.push(svg.slice(0, 60));
+    for (const [, tag] of svg.matchAll(/<([a-zA-Z]+)\b/g)) if (!["svg", "circle", "g", "path", "a", "ellipse", "text", "rect"].includes(tag)) bad.push(tag);
     for (const n of attributeNames(svg)) {
       if (!["class", "viewbox", "width", "height", "aria-hidden", "focusable", "cx", "cy", "r", "rx", "ry", "stroke-width", "d", "role", "aria-labelledby",
-        "href", "data-map-topic", "aria-label", "x", "y", "text-anchor"].includes(n)) bad.push(n);
+        "href", "data-map-topic", "aria-label", "x", "y", "text-anchor", "fill", "stroke", "stroke-linecap", "stroke-linejoin"].includes(n)) bad.push(n);
     }
   }
   return bad;
@@ -223,7 +223,7 @@ describe("security of the rendered pages", () => {
   test("a hostile description renders inert", () => {
     const index = files.get("index.html")!;
     expect(index).not.toContain("<img");
-    // The only SVG in the page body is the build's own tree rings (and the forage map); none comes from repo text.
+    // The only SVG in the page body is the build's own tree rings, the forage map and the layout icons; none comes from repo text.
     expect(foreignSvg(index)).toEqual([]);
     expect(index).not.toContain("<script>alert");
     expect(attributeNames(index).filter((n) => n.startsWith("on") || n === "style" || n === "autofocus")).toEqual([]);
@@ -442,7 +442,7 @@ describe("layout: density, fields, sort and filters", () => {
   const ALLOWED_DATA = new Set([
     "data-lang-default", "data-density", "data-sort-default", "data-fields-off", "data-lang", "data-lang-match", "data-sources", "data-topics",
     "data-score", "data-newest", "data-stars", "data-rising", "data-rank", "data-card", "data-cards", "data-theme-toggle", "data-theme-label",
-    "data-lang-toggle", "data-pref-status", "data-density-group", "data-density-option", "data-view-bar", "data-sort-select", "data-field",
+    "data-lang-toggle", "data-pref-status", "data-density-group", "data-density-option", "data-view-bar", "data-explore", "data-explore-sum", "data-list-head", "data-sort-select", "data-field",
     "data-filter", "data-value", "data-filter-count", "data-filter-clear", "data-filter-empty", "data-goatcounter", "data-map-topic",
   ]);
   const NUMERIC = ["data-score", "data-newest", "data-stars", "data-rising", "data-rank"];
@@ -461,7 +461,7 @@ describe("layout: density, fields, sort and filters", () => {
     expect(index).toContain('<option value="stars" selected>Stars</option>');
     expect(index).toContain('<input type="checkbox" data-field="reasons"> Reasons');
     expect(index).toContain('<input type="checkbox" data-field="language" checked> Language');
-    expect(index).toContain('aria-checked="true" tabindex="0" aria-label="List"');
+    expect(index).toContain('aria-checked="true" tabindex="0" aria-label="List layout"');
     expect(order(build({ sort: "newest" }).get("index.html")!)).toEqual(["a-low", "a-high", "a-mid"]);
     expect(order(build({ sort: "rising" }).get("index.html")!)).toEqual(["a-mid", "a-high", "a-low"]);
   });
@@ -474,15 +474,35 @@ describe("layout: density, fields, sort and filters", () => {
     expect(site).toContain('return num(b, key) - num(a, key) || num(a, "rank") - num(b, "rank");');
   });
 
-  test("the density control is a labelled radio group, hidden until site.js runs", () => {
-    for (const [path, body] of build({ density: "compact" })) {
-      if (!path.endsWith(".html")) continue;
-      expect(body).toContain('<div class="density" role="radiogroup" aria-label="Density" data-density-group hidden>');
-      const radios = [...body.matchAll(/<button type="button" class="density-opt" role="radio" aria-checked="(true|false)" tabindex="(0|-1)" aria-label="(\w+)"[^>]*data-density-option="(\w+)">/g)];
-      expect(radios.map((m) => [m[1], m[2], m[3], m[4]])).toEqual([
-        ["false", "-1", "Comfortable", "comfortable"], ["true", "0", "Compact", "compact"], ["false", "-1", "List", "list"],
-      ]);
-    }
+  test("the density control is an icon-only radio group on the list header, hidden until site.js runs", () => {
+    const index = build({ density: "compact" }).get("index.html")!;
+    const head = /<div class="list-head" data-list-head hidden>[\s\S]*?<\/div>\n<\/div>\n<ol class="cards"/.exec(index);
+    expect(head).not.toBeNull();
+    expect(head![0]).toContain('<p class="view-count" data-filter-count aria-live="polite" aria-atomic="true"></p>');
+    expect(head![0]).toContain('<div class="density" role="radiogroup" aria-label="List layout" data-density-group hidden>');
+    const radios = [...head![0].matchAll(/<button type="button" class="density-opt" role="radio" aria-checked="(true|false)" tabindex="(0|-1)" aria-label="([\w ]+)" title="([\w ]+)" data-density-option="(\w+)">(<svg[\s\S]*?<\/svg>)<\/button>/g)];
+    expect(radios.map((m) => [m[1], m[2], m[3], m[4], m[5]])).toEqual([
+      ["false", "-1", "Comfortable layout", "Comfortable layout", "comfortable"], ["true", "0", "Compact layout", "Compact layout", "compact"], ["false", "-1", "List layout", "List layout", "list"],
+    ]);
+    // Icon only: no visible label text, and the header no longer carries the group.
+    expect(index).not.toContain("density-text");
+    const header = index.slice(index.indexOf("<header"), index.indexOf("</header>"));
+    expect(header).not.toContain("data-density-group");
+    expect(header).toContain("data-lang-toggle");
+    expect(header).toContain("data-theme-toggle");
+  });
+
+  test("Map and filters are one panel: a details around the map and the view bar, summary hidden until site.js runs", () => {
+    const index = build().get("index.html")!;
+    expect(index).toContain('<details class="explore" data-explore open>\n<summary class="explore-sum" data-explore-sum hidden>Map and filters</summary>');
+    const panel = /<details class="explore"[\s\S]*?<\/details>\n<div class="list-head"/.exec(index);
+    expect(panel).not.toBeNull();
+    expect(panel![0]).toContain('data-view-bar');
+    expect(panel![0]).not.toContain("data-density-group");
+    expect(index.indexOf("data-explore")).toBeLessThan(index.indexOf("data-cards"));
+    const site = readFileSync(join(assets, "site.js"), "utf8");
+    expect(site).toContain('matchMedia("(max-width: 40rem)")');
+    expect(site).toContain("explore.open = false");
   });
 
   test("the view bar has sort, the View menu, the count and filter chips with ARIA, hidden until site.js runs", () => {

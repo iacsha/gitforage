@@ -77,6 +77,7 @@ export const STRINGS = Object.freeze({
   topicFilter: "Patch",
   clearFilters: "Clear filters",
   noMatch: "Nothing in the basket matches these filters.",
+  exploreTitle: "Map and filters",
   mapTitle: "Forage map",
   mapNote: "Each hill is a patch; more contour lines, more finds. Pick one to show only its finds.",
 

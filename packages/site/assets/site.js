@@ -286,6 +286,17 @@
     applyFilters();
     bar.hidden = false;
   }
+  var listHead = document.querySelector("[data-list-head]");
+  if (listHead) listHead.hidden = false;
+
+  // The Map and filters panel starts open, and closed on a phone so the list is
+  // the first thing in view. The summary only shows once this runs.
+  var explore = document.querySelector("[data-explore]");
+  var exploreSum = document.querySelector("[data-explore-sum]");
+  if (explore && exploreSum) {
+    exploreSum.hidden = false;
+    if (window.matchMedia && window.matchMedia("(max-width: 40rem)").matches) explore.open = false;
+  }
 
   function focusCard(i) {
     var list = cards();

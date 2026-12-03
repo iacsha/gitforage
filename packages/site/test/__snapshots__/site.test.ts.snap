@@ -5,6 +5,8 @@ exports[`layout: density, fields, sort and filters build output snapshot: comfor
 <h1>This week&#39;s haul</h1>
 <p class="lede">Useful tools that fit these interests, ranked by fit rather than popularity. Every card says why it made the basket.</p>
 <p class="run-line">Brought home <time datetime="2026-11-22T06:00:00.000Z">Nov 22, 2026</time>: 3 specimens. <a href="archive/2026-11-22-discover.html">Permalink</a> · <a href="archive/index.html">Past hauls</a></p>
+<details class="explore" data-explore open>
+<summary class="explore-sum" data-explore-sum hidden>Map and filters</summary>
 <div class="view-bar" data-view-bar hidden>
 <div class="view-row">
 <label class="view-sort"><span class="view-label">Sort</span> <select data-sort-select>
@@ -17,12 +19,17 @@ exports[`layout: density, fields, sort and filters build output snapshot: comfor
 <label><input type="checkbox" data-field="reasons" checked> Reasons</label><label><input type="checkbox" data-field="language" checked> Language</label><label><input type="checkbox" data-field="stars" checked> Stars</label>
 </fieldset>
 </details>
-<p class="view-count" data-filter-count aria-live="polite" aria-atomic="true"></p>
 </div>
 <div class="filter-row">
 <div class="filter-group" role="group" aria-label="Filter by source"><span class="view-label" aria-hidden="true">Source</span><button type="button" class="filter-chip" data-filter="source" data-value="search" aria-pressed="false">Seedlings</button><button type="button" class="filter-chip" data-filter="source" data-value="rising" aria-pressed="false">Thriving</button><button type="button" class="filter-chip" data-filter="source" data-value="kin" aria-pressed="false">Kindred</button></div>
 <div class="filter-group" role="group" aria-label="Filter by topic"><span class="view-label" aria-hidden="true">Patch</span><button type="button" class="filter-chip" data-filter="topic" data-value="hl7" aria-pressed="false">hl7</button><button type="button" class="filter-chip" data-filter="topic" data-value="fhir" aria-pressed="false">fhir</button></div>
 <button type="button" class="filter-clear" data-filter-clear hidden>Clear filters</button>
+</div>
+</div></details>
+<div class="list-head" data-list-head hidden>
+<p class="view-count" data-filter-count aria-live="polite" aria-atomic="true"></p>
+<div class="density" role="radiogroup" aria-label="List layout" data-density-group hidden>
+<button type="button" class="density-opt" role="radio" aria-checked="true" tabindex="0" aria-label="Comfortable layout" title="Comfortable layout" data-density-option="comfortable"><svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="8" rx="2"/><rect x="3" y="13" width="18" height="8" rx="2"/></svg></button><button type="button" class="density-opt" role="radio" aria-checked="false" tabindex="-1" aria-label="Compact layout" title="Compact layout" data-density-option="compact"><svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button><button type="button" class="density-opt" role="radio" aria-checked="false" tabindex="-1" aria-label="List layout" title="List layout" data-density-option="list"><svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
 </div>
 </div>
 <ol class="cards" data-cards>
@@ -106,6 +113,8 @@ exports[`layout: density, fields, sort and filters build output snapshot: compac
 <h1>This week&#39;s haul</h1>
 <p class="lede">Useful tools that fit these interests, ranked by fit rather than popularity. Every card says why it made the basket.</p>
 <p class="run-line">Brought home <time datetime="2026-11-22T06:00:00.000Z">Nov 22, 2026</time>: 3 specimens. <a href="archive/2026-11-22-discover.html">Permalink</a> · <a href="archive/index.html">Past hauls</a></p>
+<details class="explore" data-explore open>
+<summary class="explore-sum" data-explore-sum hidden>Map and filters</summary>
 <div class="view-bar" data-view-bar hidden>
 <div class="view-row">
 <label class="view-sort"><span class="view-label">Sort</span> <select data-sort-select>
@@ -118,12 +127,17 @@ exports[`layout: density, fields, sort and filters build output snapshot: compac
 <label><input type="checkbox" data-field="reasons" checked> Reasons</label><label><input type="checkbox" data-field="language" checked> Language</label><label><input type="checkbox" data-field="stars" checked> Stars</label>
 </fieldset>
 </details>
-<p class="view-count" data-filter-count aria-live="polite" aria-atomic="true"></p>
 </div>
 <div class="filter-row">
 <div class="filter-group" role="group" aria-label="Filter by source"><span class="view-label" aria-hidden="true">Source</span><button type="button" class="filter-chip" data-filter="source" data-value="search" aria-pressed="false">Seedlings</button><button type="button" class="filter-chip" data-filter="source" data-value="rising" aria-pressed="false">Thriving</button><button type="button" class="filter-chip" data-filter="source" data-value="kin" aria-pressed="false">Kindred</button></div>
 <div class="filter-group" role="group" aria-label="Filter by topic"><span class="view-label" aria-hidden="true">Patch</span><button type="button" class="filter-chip" data-filter="topic" data-value="hl7" aria-pressed="false">hl7</button><button type="button" class="filter-chip" data-filter="topic" data-value="fhir" aria-pressed="false">fhir</button></div>
 <button type="button" class="filter-clear" data-filter-clear hidden>Clear filters</button>
+</div>
+</div></details>
+<div class="list-head" data-list-head hidden>
+<p class="view-count" data-filter-count aria-live="polite" aria-atomic="true"></p>
+<div class="density" role="radiogroup" aria-label="List layout" data-density-group hidden>
+<button type="button" class="density-opt" role="radio" aria-checked="false" tabindex="-1" aria-label="Comfortable layout" title="Comfortable layout" data-density-option="comfortable"><svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="8" rx="2"/><rect x="3" y="13" width="18" height="8" rx="2"/></svg></button><button type="button" class="density-opt" role="radio" aria-checked="true" tabindex="0" aria-label="Compact layout" title="Compact layout" data-density-option="compact"><svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button><button type="button" class="density-opt" role="radio" aria-checked="false" tabindex="-1" aria-label="List layout" title="List layout" data-density-option="list"><svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
 </div>
 </div>
 <ol class="cards" data-cards>
@@ -207,6 +221,8 @@ exports[`layout: density, fields, sort and filters build output snapshot: list 1
 <h1>This week&#39;s haul</h1>
 <p class="lede">Useful tools that fit these interests, ranked by fit rather than popularity. Every card says why it made the basket.</p>
 <p class="run-line">Brought home <time datetime="2026-11-22T06:00:00.000Z">Nov 22, 2026</time>: 3 specimens. <a href="archive/2026-11-22-discover.html">Permalink</a> · <a href="archive/index.html">Past hauls</a></p>
+<details class="explore" data-explore open>
+<summary class="explore-sum" data-explore-sum hidden>Map and filters</summary>
 <div class="view-bar" data-view-bar hidden>
 <div class="view-row">
 <label class="view-sort"><span class="view-label">Sort</span> <select data-sort-select>
@@ -219,12 +235,17 @@ exports[`layout: density, fields, sort and filters build output snapshot: list 1
 <label><input type="checkbox" data-field="reasons" checked> Reasons</label><label><input type="checkbox" data-field="language" checked> Language</label><label><input type="checkbox" data-field="stars" checked> Stars</label>
 </fieldset>
 </details>
-<p class="view-count" data-filter-count aria-live="polite" aria-atomic="true"></p>
 </div>
 <div class="filter-row">
 <div class="filter-group" role="group" aria-label="Filter by source"><span class="view-label" aria-hidden="true">Source</span><button type="button" class="filter-chip" data-filter="source" data-value="search" aria-pressed="false">Seedlings</button><button type="button" class="filter-chip" data-filter="source" data-value="rising" aria-pressed="false">Thriving</button><button type="button" class="filter-chip" data-filter="source" data-value="kin" aria-pressed="false">Kindred</button></div>
 <div class="filter-group" role="group" aria-label="Filter by topic"><span class="view-label" aria-hidden="true">Patch</span><button type="button" class="filter-chip" data-filter="topic" data-value="hl7" aria-pressed="false">hl7</button><button type="button" class="filter-chip" data-filter="topic" data-value="fhir" aria-pressed="false">fhir</button></div>
 <button type="button" class="filter-clear" data-filter-clear hidden>Clear filters</button>
+</div>
+</div></details>
+<div class="list-head" data-list-head hidden>
+<p class="view-count" data-filter-count aria-live="polite" aria-atomic="true"></p>
+<div class="density" role="radiogroup" aria-label="List layout" data-density-group hidden>
+<button type="button" class="density-opt" role="radio" aria-checked="false" tabindex="-1" aria-label="Comfortable layout" title="Comfortable layout" data-density-option="comfortable"><svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="8" rx="2"/><rect x="3" y="13" width="18" height="8" rx="2"/></svg></button><button type="button" class="density-opt" role="radio" aria-checked="false" tabindex="-1" aria-label="Compact layout" title="Compact layout" data-density-option="compact"><svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button><button type="button" class="density-opt" role="radio" aria-checked="true" tabindex="0" aria-label="List layout" title="List layout" data-density-option="list"><svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
 </div>
 </div>
 <ol class="cards" data-cards>

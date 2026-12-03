@@ -252,7 +252,6 @@ function prefControls(cfg: Config): Html {
   return html`<div class="prefs">
 <button type="button" class="pref-btn" data-lang-toggle aria-pressed="${lp.only ? "true" : "false"}" title="Show only cards in these languages, or cards in every language" hidden>${LANG_ICON}<span>${lp.label}</span></button>
 <button type="button" class="pref-btn" data-theme-toggle aria-label="Theme: System. Switch to Light" hidden>${THEME_ICONS}<span data-theme-label>System</span></button>
-${densityControl(cfg.site.layout.density)}
 <p class="sr-only" data-pref-status aria-live="polite"></p>
 </div>`;
 }
@@ -343,10 +342,10 @@ const DENSITY_ICONS: Record<Density, string> = {
   list: icon("icon", `<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>`),
 };
 
-/** Comfortable, Compact and List: a radio group of buttons, hidden until site.js runs. */
+/** Comfortable, Compact and List: an icon-only radio group of buttons, hidden until site.js runs. */
 function densityControl(current: Density): Html {
-  return html`<div class="density" role="radiogroup" aria-label="Density" data-density-group hidden>
-${DENSITIES.map((d) => html`<button type="button" class="density-opt" role="radio" aria-checked="${d === current ? "true" : "false"}" tabindex="${d === current ? "0" : "-1"}" aria-label="${DENSITY_NAMES[d]}" title="${`${DENSITY_NAMES[d]} layout`}" data-density-option="${d}">${trusted(DENSITY_ICONS[d])}<span class="density-text" aria-hidden="true">${DENSITY_NAMES[d]}</span></button>`)}
+  return html`<div class="density" role="radiogroup" aria-label="List layout" data-density-group hidden>
+${DENSITIES.map((d) => html`<button type="button" class="density-opt" role="radio" aria-checked="${d === current ? "true" : "false"}" tabindex="${d === current ? "0" : "-1"}" aria-label="${`${DENSITY_NAMES[d]} layout`}" title="${`${DENSITY_NAMES[d]} layout`}" data-density-option="${d}">${trusted(DENSITY_ICONS[d])}</button>`)}
 </div>`;
 }
 
@@ -369,7 +368,6 @@ ${SORTS.map((k) => html`<option value="${k}"${k === l.sort ? trusted(" selected"
 ${fields.map((f) => html`<label><input type="checkbox" data-field="${f}"${l.fields[f] ? trusted(" checked") : ""}> ${FIELD_NAMES[f]}</label>`)}
 </fieldset>
 </details>
-<p class="view-count" data-filter-count aria-live="polite" aria-atomic="true"></p>
 </div>
 ${sources.length > 1 || topics.length ? html`<div class="filter-row">
 ${sources.length > 1 ? html`<div class="filter-group" role="group" aria-label="Filter by source"><span class="view-label" aria-hidden="true">${STRINGS.sourceFilter}</span>${sources.map((s) => chip("source", s, SOURCE_BADGE[s].label))}</div>` : ""}
@@ -474,7 +472,13 @@ function cardList(ctx: SiteContext, items: DigestItem[], o: { health: boolean; f
   const topics = chipTopics(ctx.cfg, items).filter((t) => t !== o.pageTopic);
   const hasHealth = o.health && items.some((it) => healthLine(it).value !== "");
   const ranked = sortItems(items.map((it, rank) => ({ it, rank })), ctx.cfg.site.layout.sort, (x) => x.it);
-  return html`${o.map ? forageMap(ctx, items, topics) : ""}${viewBar(ctx, items, topics, hasHealth)}
+  return html`<details class="explore" data-explore open>
+<summary class="explore-sum" data-explore-sum hidden>${STRINGS.exploreTitle}</summary>
+${o.map ? forageMap(ctx, items, topics) : ""}${viewBar(ctx, items, topics, hasHealth)}</details>
+<div class="list-head" data-list-head hidden>
+<p class="view-count" data-filter-count aria-live="polite" aria-atomic="true"></p>
+${densityControl(ctx.cfg.site.layout.density)}
+</div>
 <ol class="cards" data-cards>
 ${ranked.map(({ it, rank }) => card(ctx, it, { health: o.health, found: o.found?.(it), rank, topics, local: o.local }))}
 </ol>

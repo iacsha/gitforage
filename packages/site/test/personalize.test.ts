@@ -136,7 +136,7 @@ describe("the Discover page with personalization", () => {
   });
 
   test("the default digest is still the server-rendered list, so it works with JavaScript off", () => {
-    expect(index).toContain('<div data-default-view>\n<div class="view-bar"');
+    expect(index).toContain('<div data-default-view>\n<details class="explore" data-explore open>');
     expect(index).toContain('href="https://github.com/a/one"');
     expect(index).toContain('<div class="personal-bar" data-personal-bar hidden>');
     expect(index).toContain('<section class="personal" data-personal hidden aria-labelledby="personal-title">');
@@ -176,7 +176,7 @@ describe("the Discover page with personalization", () => {
     const ALLOWED = new Set([
       "data-lang-default", "data-density", "data-sort-default", "data-fields-off", "data-lang", "data-lang-match", "data-sources", "data-topics",
       "data-score", "data-newest", "data-stars", "data-rising", "data-rank", "data-card", "data-cards", "data-theme-toggle", "data-theme-label",
-      "data-lang-toggle", "data-pref-status", "data-density-group", "data-density-option", "data-view-bar", "data-sort-select", "data-field",
+      "data-lang-toggle", "data-pref-status", "data-density-group", "data-density-option", "data-view-bar", "data-explore", "data-explore-sum", "data-list-head", "data-sort-select", "data-field",
       "data-filter", "data-value", "data-filter-count", "data-filter-clear", "data-filter-empty",
       "data-repo", "data-local-marks", "data-local-mark", "data-personal-bar", "data-pick-open", "data-personal-summary", "data-copy-link",
       "data-personal-reset", "data-share-wrap", "data-share-url", "data-default-view", "data-personal", "data-pcards", "data-personal-empty",

@@ -219,7 +219,19 @@ kbd {
 .nav a:hover { color: var(--text); border-bottom-color: var(--border); }
 .nav a[aria-current="page"] { color: var(--text); border-bottom-color: var(--accent); }
 
-.prefs { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; }
+.prefs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem; margin: 0; }
+/* Language and theme sit at the top right of the header. On a phone they share the
+   brand's row and the navigation drops to a row of its own below. */
+.head-row .brand { order: 1; }
+.head-row .prefs { order: 3; margin-left: auto; }
+.head-row nav { order: 2; }
+@media (max-width: 40rem) {
+  .head-row { gap: 0.25rem 0.75rem; }
+  .head-row .prefs { order: 2; }
+  .head-row nav { order: 3; flex: 1 0 100%; }
+  .pref-btn span { display: none; }
+  .pref-btn { padding: 0.3rem 0.6rem; }
+}
 .pref-btn {
   display: inline-flex;
   align-items: center;
@@ -243,8 +255,8 @@ kbd {
 :root[data-theme="light"] .pref-btn .icon-light,
 :root[data-theme="dark"] .pref-btn .icon-dark { display: inline; }
 
-/* Density: a segmented radio group in the header. Icon-only on narrow screens; the
-   accessible name is the button's aria-label either way. */
+/* Density: an icon-only radio group on the list header. The accessible name and the
+   tooltip are the button's aria-label and title. */
 .density {
   display: inline-flex;
   gap: 2px;
@@ -260,7 +272,7 @@ kbd {
   gap: 0.35rem;
   min-width: 2.25rem;
   min-height: 2rem;
-  padding: 0.2rem 0.65rem;
+  padding: 0.2rem 0.5rem;
   border: 0;
   border-radius: 4px;
   background: transparent;
@@ -273,10 +285,6 @@ kbd {
 .density-opt:hover { color: var(--text); background: var(--chip-bg); }
 .density-opt[aria-checked="true"] { color: var(--on-accent); background: var(--accent); }
 .density-opt .icon { flex: none; }
-@media (max-width: 40rem) {
-  .density-text { display: none; }
-  .density-opt { padding: 0.2rem 0.5rem; }
-}
 
 /* Language choice: cards in other languages are hidden by default when the portal
    filters languages (data-lang-default="only"), so this works without JavaScript. */
@@ -316,12 +324,38 @@ h2 { font-size: 1.35rem; line-height: 1.25; margin: 2.25rem 0 0.5rem; }
   .forage-map { display: block; }
 }
 
+/* Map and filters: one panel. Without JavaScript it is just the map, as before; once
+   site.js shows the summary it becomes a collapsible card (closed on a phone). */
+.explore { margin: 0 0 1.1rem; }
+.explore-sum { display: flex; align-items: center; gap: 0.45rem; padding: 0.55rem 0.9rem; font-weight: 600; cursor: pointer; list-style: none; }
+.explore-sum::-webkit-details-marker { display: none; }
+.explore-sum::after { content: ""; width: 0.45rem; height: 0.45rem; margin-left: auto; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-0.1rem) rotate(45deg); }
+.explore[open] > .explore-sum::after { transform: translateY(0.1rem) rotate(-135deg); }
+.explore:has(> .explore-sum:not([hidden])) { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.explore:has(> .explore-sum:not([hidden])) > .forage-map,
+.explore:has(> .explore-sum:not([hidden])) > .view-bar { margin: 0; border: 0; border-top: 1px solid var(--rule); border-radius: 0; background: none; }
+.explore:has(> .explore-sum:not([hidden])) > .forage-map { padding-bottom: 0.2rem; }
+
+/* From tablet up the open panel puts the map and the filters side by side, so the first
+   cards stay in view. */
+@media (min-width: 48rem) {
+  .explore[open]:has(> .explore-sum:not([hidden])) { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 3fr); }
+  .explore[open]:has(> .explore-sum:not([hidden])) > .explore-sum { grid-column: 1 / -1; }
+  .explore[open]:has(> .explore-sum:not([hidden]))::details-content { display: contents; }
+  .explore:has(> .explore-sum:not([hidden])) > .view-bar { border-top: 1px solid var(--rule); border-left: 1px solid var(--rule); }
+}
+
+/* The row above the list: the count on the left, the layout icons on the right. */
+.list-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 0.6rem; }
+.list-head .view-count { margin: 0; }
+.list-head .density { margin-left: auto; }
+
 /* The bar above each list: sort, the View menu, the count and the filter chips. */
 .view-bar {
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
-  margin: 0 0 1.1rem;
+  margin: 0;
   padding: 0.7rem 0.9rem;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -374,7 +408,7 @@ h2 { font-size: 1.35rem; line-height: 1.25; margin: 2.25rem 0 0.5rem; }
 .view-fields legend { float: left; width: 100%; padding: 0 0 0.3rem; color: var(--muted); font-size: 0.85rem; font-weight: 600; }
 .view-fields label { clear: both; display: flex; align-items: center; gap: 0.55rem; min-height: 2.25rem; font-size: 0.95rem; cursor: pointer; }
 .view-fields input { width: 1.05rem; height: 1.05rem; margin: 0; accent-color: var(--accent); }
-.view-count { margin: 0 0 0 auto; color: var(--muted); font-family: var(--mono); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.view-count { margin: 0; color: var(--muted); font-family: var(--mono); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 .filter-chip {
   display: inline-flex;
   align-items: center;
