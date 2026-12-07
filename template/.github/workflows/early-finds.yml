@@ -22,7 +22,7 @@ env:
   # The gitforage commit this portal runs. Pinned by full SHA so a run is reproducible
   # and nothing changes under you; update it on purpose to upgrade.
   GITFORAGE_REPO: iacsha/gitforage
-  GITFORAGE_SHA: "8dfdedba8cfca927f930f784adc66b3cf704af78"
+  GITFORAGE_SHA: "fd71e0b1c4ddc1b2e2f468c8b5213c5b376b9573"
 
 jobs:
   early-finds:
