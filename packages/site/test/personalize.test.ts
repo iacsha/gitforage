@@ -207,7 +207,7 @@ describe("dangerous sinks in the portal scripts", () => {
   const scripts = readdirSync(assets).filter((f) => f.endsWith(".js"));
 
   test("no script writes markup or evaluates strings", () => {
-    expect(scripts.sort()).toEqual(["account-core.js", "account.js", "fieldnote.js", "personalize-core.js", "personalize.js", "rings.js", "site.js", "strings.js", "theme.js"]);
+    expect(scripts.sort()).toEqual(["account-core.js", "account.js", "clicks-core.js", "clicks.js", "fieldnote.js", "personalize-core.js", "personalize.js", "rings.js", "site.js", "strings.js", "theme.js"]);
     const SINKS = [/innerHTML\s*=/, /\.innerHTML\b/, /outerHTML/, /insertAdjacentHTML/, /document\.write/, /\beval\s*\(/, /Function\s*\(/, /setTimeout\s*\(\s*["'`]/, /setInterval\s*\(\s*["'`]/, /srcdoc/, /createContextualFragment/, /DOMParser/];
     for (const f of scripts) {
       const js = readFileSync(join(assets, f), "utf8");

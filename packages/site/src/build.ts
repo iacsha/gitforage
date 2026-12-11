@@ -20,6 +20,8 @@ export const BINARY_ASSETS = ["fonts/fraunces-fieldguide.woff2", "og-card.png"];
 /** Shipped only when site.personalize is on. */
 export const PERSONALIZE_ASSETS = ["personalize.js", "personalize-core.js", "strings.js", "rings.js", "fieldnote.js"];
 /** Shipped with site.accounts, and with site.personalize (personalize.js imports account.js, which stays idle without accounts). */
+/** Click events (site.analytics): clicks-core imports personalize-core, which imports strings. */
+export const ANALYTICS_ASSETS = ["clicks.js", "clicks-core.js", "personalize-core.js", "strings.js"];
 export const ACCOUNT_ASSETS = ["account.js", "account-core.js", "personalize-core.js", "strings.js"]; // account-core imports personalize-core, which imports strings
 const assetDir = join(import.meta.dir, "..", "assets");
 
@@ -78,6 +80,9 @@ export function renderSite(cfg: Config, digests: Digest[], o: BuildOptions = {})
   if (cfg.site.personalize.enabled) {
     files.set("catalog.json", JSON.stringify(cat));
     for (const a of PERSONALIZE_ASSETS) files.set(`assets/${a}`, readFileSync(join(assetDir, a), "utf8"));
+  }
+  if (cfg.site.analytics) {
+    for (const a of ANALYTICS_ASSETS) files.set(`assets/${a}`, readFileSync(join(assetDir, a), "utf8"));
   }
   if (cfg.site.personalize.enabled || cfg.site.accounts) {
     for (const a of ACCOUNT_ASSETS) files.set(`assets/${a}`, readFileSync(join(assetDir, a), "utf8"));

@@ -177,7 +177,8 @@ ${socialTags(ctx, { title: fullTitle, description: o.description, path: o.path }
 <link rel="stylesheet" href="${href(`${o.root}assets/site.css`)}">
 <link rel="alternate" type="application/atom+xml" title="${`${site.title} feed`}" href="${href(`${o.root}feed.xml`)}">
 <script src="${href(`${o.root}assets/site.js`)}" defer></script>
-${o.personalize ? html`<script type="module" src="${href(`${o.root}assets/personalize.js`)}"></script>
+${site.analytics ? html`<script type="module" src="${href(`${o.root}assets/clicks.js`)}"></script>
+` : ""}${o.personalize ? html`<script type="module" src="${href(`${o.root}assets/personalize.js`)}"></script>
 ` : ""}${site.accounts ? html`<script type="module" src="${href(`${o.root}assets/account.js`)}"></script>
 ` : ""}${analyticsTag(site)}
 </head>
@@ -720,7 +721,7 @@ export function aboutPage(ctx: SiteContext): string {
     : "";
   const accounts = cfg.site.accounts;
   const analytics = cfg.site.analytics
-    ? html`<p>Visits are counted with <a href="${href("https://github.com/arp242/goatcounter")}">GoatCounter</a>, which sets no cookies and collects no personal data. Nothing else on this site tracks you, and the site loads nothing from other hosts${accounts ? " except your GitHub avatar once you sign in" : ""}.</p>`
+    ? html`<p>Visits are counted with <a href="${href("https://github.com/arp242/goatcounter")}">GoatCounter</a>, which sets no cookies and collects no personal data. A few clicks are counted the same way: opening a repo, a filter or layout change, a Keep / Skip (your own marks only as "a mark was made", never which repo), and starting sign-in. Nothing else on this site tracks you, and the site loads nothing from other hosts${accounts ? " except your GitHub avatar once you sign in" : ""}.</p>`
     : accounts
     ? html`<p>This site sets no cookies of its own and runs no analytics. It loads nothing from other hosts except your GitHub avatar once you sign in.</p>`
     : html`<p>This site sets no cookies, runs no analytics and loads nothing from other hosts.</p>`;
