@@ -27,7 +27,7 @@ export interface Call {
   init: RequestInit | undefined;
 }
 
-export function harness(o: { user?: GhUser; limiter?: RateLimiter; tokenStatus?: number; tokenBody?: unknown; userStatus?: number; revoke?: number | "throw" } = {}) {
+export function harness(o: { user?: GhUser; limiter?: RateLimiter; tokenStatus?: number; tokenBody?: unknown; userStatus?: number; revoke?: number | "throw"; tokenThrow?: boolean } = {}) {
   const db: FakeD1 = fakeD1();
   let clock = Date.UTC(2026, 10, 28, 12, 0, 0);
   const calls: Call[] = [];
@@ -36,6 +36,7 @@ export function harness(o: { user?: GhUser; limiter?: RateLimiter; tokenStatus?:
     const url = String(input);
     calls.push({ url, init });
     if (url === GITHUB_TOKEN) {
+      if (o.tokenThrow) throw new TypeError("network down");
       return new Response(JSON.stringify(o.tokenBody ?? { access_token: ACCESS_TOKEN, token_type: "bearer", scope: "" }), {
         status: o.tokenStatus ?? 200, headers: { "Content-Type": "application/json" },
       });

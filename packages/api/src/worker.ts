@@ -235,6 +235,8 @@ async function callback(req: Request, url: URL, env: Env, deps: Deps): Promise<R
 type GitHubResult = { user: GitHubUser } | { fail: SigninFail; detail?: number | string };
 
 async function githubUser(env: Env, deps: Deps, code: string, verifier: string): Promise<GitHubResult> {
+  // Which call was running when something threw: logged with the error's type name only.
+  let stage = "token";
   try {
     const tokenRes = await deps.fetch(GITHUB_TOKEN, {
       method: "POST",
@@ -246,16 +248,18 @@ async function githubUser(env: Env, deps: Deps, code: string, verifier: string):
         redirect_uri: redirectUri(env),
         code_verifier: verifier,
       }),
-      redirect: "error",
+      redirect: "manual", // Workers reject "error"; a 3xx then fails the .ok check below
       signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
     });
     if (!tokenRes.ok) return { fail: "github_token_http", detail: tokenRes.status };
+    stage = "token_json";
     const body: unknown = await tokenRes.json();
     const fields = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
     const accessToken = fields.access_token;
     // GitHub answers 200 with {"error": "bad_verification_code"} and similar when it refuses the exchange.
     if (typeof accessToken !== "string" || accessToken.length === 0 || accessToken.length > 512)
       return { fail: "github_token_error", detail: githubErrorName(fields.error) };
+    stage = "user";
     try {
       const userRes = await deps.fetch(GITHUB_USER, {
         headers: {
@@ -264,7 +268,7 @@ async function githubUser(env: Env, deps: Deps, code: string, verifier: string):
           "User-Agent": USER_AGENT,
           "X-GitHub-Api-Version": "2022-11-28",
         },
-        redirect: "error",
+        redirect: "manual", // Workers reject "error"; a 3xx then fails the .ok check below
         signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
       });
       if (!userRes.ok) return { fail: "github_user_http", detail: userRes.status };
@@ -274,9 +278,11 @@ async function githubUser(env: Env, deps: Deps, code: string, verifier: string):
       // T9: the token is dead after its one use, whether or not /user answered.
       await revokeToken(env, deps, accessToken);
     }
-  } catch {
-    // Network or parse failure. Only the fixed reason is logged, so the token cannot reach a log.
-    return { fail: "github_network" };
+  } catch (e) {
+    // Network or parse failure. Only the stage and the error's type name are logged (never its
+    // message), so a token or code cannot reach a log.
+    const name = e instanceof Error && /^[A-Za-z]{1,40}$/.test(e.name) ? e.name : "other";
+    return { fail: "github_network", detail: `${stage}:${name}` };
   }
 }
 
@@ -295,7 +301,7 @@ async function revokeToken(env: Env, deps: Deps, accessToken: string): Promise<v
         "X-GitHub-Api-Version": "2022-11-28",
       },
       body: JSON.stringify({ access_token: accessToken }),
-      redirect: "error",
+      redirect: "manual", // Workers reject "error"; revoke is best effort either way
       signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
     });
   } catch {

@@ -314,7 +314,7 @@ describe("token revocation (T9)", () => {
     expect(REVOKE).toBe("https://api.github.com/applications/Iv1.fakeclientid/token");
     const init = r[0].init!;
     expect(init.method).toBe("DELETE");
-    expect(init.redirect).toBe("error");
+    expect(init.redirect).toBe("manual");
     expect(init.signal).toBeInstanceOf(AbortSignal);
     const hd = new Headers(init.headers);
     expect(hd.get("Authorization")).toBe(`Basic ${btoa(`Iv1.fakeclientid:${CLIENT_SECRET}`)}`);
@@ -431,5 +431,43 @@ describe("a failed sign-in logs one fixed reason and no secrets", () => {
     const h = harness();
     const { lines } = await reasons(() => h.signIn());
     expect(lines).toEqual([]);
+  });
+});
+
+describe("a thrown GitHub call logs the stage and the error type only", () => {
+  test("a network error on the token call", async () => {
+    const spy = spyOn(console, "log").mockImplementation(() => {});
+    try {
+      const h = harness({ tokenThrow: true });
+      await h.signIn();
+      const lines = spy.mock.calls.map((c) => String(c[0]));
+      expect(lines.length).toBe(1);
+      const p = JSON.parse(lines[0]);
+      expect(p.why).toBe("github_network");
+      expect(p.detail).toMatch(/^token:[A-Za-z]+$/);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe("outbound GitHub calls work on Workers", () => {
+  test("every call uses redirect: manual (Workers throw a TypeError on \"error\")", async () => {
+    const h = harness();
+    await h.signIn();
+    expect(h.calls.length).toBe(3);
+    for (const c of h.calls) expect(c.init?.redirect).toBe("manual");
+  });
+
+  test("a redirect from the token endpoint fails the sign-in", async () => {
+    const spy = spyOn(console, "log").mockImplementation(() => {});
+    try {
+      const h = harness({ tokenStatus: 302 });
+      const r = await h.signIn();
+      expectFailed(r.res);
+      expect(JSON.parse(String(spy.mock.calls[0][0]))).toEqual({ event: "signin_failed", why: "github_token_http", detail: 302 });
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
