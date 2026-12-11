@@ -177,23 +177,43 @@ async function login(req: Request, url: URL, env: Env, deps: Deps): Promise<Resp
 }
 
 /** T1/T3/T9: check state, exchange the code with the PKCE verifier, read the user once, drop the token. */
+/** Why a sign-in failed. A fixed set, so a log line can never carry request input. */
+export type SigninFail =
+  | "no_state_cookie" | "state_mismatch" | "bad_code" | "state_unknown" | "state_expired"
+  | "github_token_http" | "github_token_error" | "github_user_http" | "github_network";
+
+/** One log line per failed sign-in: the reason plus a GitHub status or error name. Never a code, state or token. */
+export function logSigninFail(why: SigninFail, detail?: number | string): void {
+  console.log(JSON.stringify({ event: "signin_failed", why, ...(detail === undefined ? {} : { detail }) }));
+}
+
+/** GitHub's OAuth error names are short snake_case words; anything else is logged as "other". */
+const githubErrorName = (v: unknown): string => (typeof v === "string" && /^[a-z_]{1,40}$/.test(v) ? v : "other");
+
 async function callback(req: Request, url: URL, env: Env, deps: Deps): Promise<Response> {
   // Any failure sends the browser back to a fixed page on the site; nothing from the request is reflected.
-  const fail = (_why: string) => redirect(env.SITE_ORIGIN + SIGNIN_FAILED_PATH, [clearStateCookie()]);
+  // The reason goes only to the Worker log (see logSigninFail).
+  const fail = (why: SigninFail, detail?: number | string) => {
+    logSigninFail(why, detail);
+    return redirect(env.SITE_ORIGIN + SIGNIN_FAILED_PATH, [clearStateCookie()]);
+  };
   const state = url.searchParams.get("state");
   const code = url.searchParams.get("code");
   const cookieState = readCookie(req, STATE_COOKIE);
-  if (!state || !TOKEN_RE.test(state) || !cookieState || !(await safeEqual(state, cookieState))) return fail("state");
-  if (!code || !CODE_RE.test(code)) return fail("code");
+  if (!cookieState) return fail("no_state_cookie");
+  if (!state || !TOKEN_RE.test(state) || !(await safeEqual(state, cookieState))) return fail("state_mismatch");
+  if (!code || !CODE_RE.test(code)) return fail("bad_code");
 
   // Single use: the row is deleted as it is read, so a replayed callback finds nothing.
   const row = await env.DB.prepare("DELETE FROM oauth_states WHERE state_hash = ? RETURNING verifier, return_to, expires_at")
     .bind(await sha256(state)).first<{ verifier: string; return_to: string; expires_at: number }>();
   const now = deps.now();
-  if (!row || row.expires_at <= now) return fail("state");
+  if (!row) return fail("state_unknown");
+  if (row.expires_at <= now) return fail("state_expired");
 
-  const user = await githubUser(env, deps, code, row.verifier);
-  if (!user) return fail("github");
+  const gh = await githubUser(env, deps, code, row.verifier);
+  if ("fail" in gh) return fail(gh.fail, gh.detail);
+  const user = gh.user;
 
   const token = randomToken();
   const hash = await sha256(token);
@@ -212,7 +232,9 @@ async function callback(req: Request, url: URL, env: Env, deps: Deps): Promise<R
   return redirect(env.SITE_ORIGIN + safeReturnTo(row.return_to, env.SITE_ORIGIN), [sessionCookie(token), clearStateCookie()]);
 }
 
-async function githubUser(env: Env, deps: Deps, code: string, verifier: string): Promise<GitHubUser | null> {
+type GitHubResult = { user: GitHubUser } | { fail: SigninFail; detail?: number | string };
+
+async function githubUser(env: Env, deps: Deps, code: string, verifier: string): Promise<GitHubResult> {
   try {
     const tokenRes = await deps.fetch(GITHUB_TOKEN, {
       method: "POST",
@@ -227,10 +249,13 @@ async function githubUser(env: Env, deps: Deps, code: string, verifier: string):
       redirect: "error",
       signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
     });
-    if (!tokenRes.ok) return null;
+    if (!tokenRes.ok) return { fail: "github_token_http", detail: tokenRes.status };
     const body: unknown = await tokenRes.json();
-    const accessToken = typeof body === "object" && body !== null ? (body as Record<string, unknown>).access_token : undefined;
-    if (typeof accessToken !== "string" || accessToken.length === 0 || accessToken.length > 512) return null;
+    const fields = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
+    const accessToken = fields.access_token;
+    // GitHub answers 200 with {"error": "bad_verification_code"} and similar when it refuses the exchange.
+    if (typeof accessToken !== "string" || accessToken.length === 0 || accessToken.length > 512)
+      return { fail: "github_token_error", detail: githubErrorName(fields.error) };
     try {
       const userRes = await deps.fetch(GITHUB_USER, {
         headers: {
@@ -242,15 +267,16 @@ async function githubUser(env: Env, deps: Deps, code: string, verifier: string):
         redirect: "error",
         signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
       });
-      if (!userRes.ok) return null;
-      return parseGitHubUser(await userRes.json());
+      if (!userRes.ok) return { fail: "github_user_http", detail: userRes.status };
+      const user = parseGitHubUser(await userRes.json());
+      return user ? { user } : { fail: "github_user_http", detail: "unparsed" };
     } finally {
       // T9: the token is dead after its one use, whether or not /user answered.
       await revokeToken(env, deps, accessToken);
     }
   } catch {
-    // Network or parse failure. Nothing is logged, so the token cannot reach a log.
-    return null;
+    // Network or parse failure. Only the fixed reason is logged, so the token cannot reach a log.
+    return { fail: "github_network" };
   }
 }
 

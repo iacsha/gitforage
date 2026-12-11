@@ -372,3 +372,64 @@ describe("failed sign-in lands on a fixed page (T2)", () => {
     expect(setCookies(res).some((c) => c.startsWith("gf_oauth=;"))).toBe(true);
   });
 });
+
+describe("a failed sign-in logs one fixed reason and no secrets", () => {
+  async function reasons(run: () => Promise<unknown>): Promise<{ lines: string[]; parsed: Array<Record<string, unknown>> }> {
+    const spy = spyOn(console, "log").mockImplementation(() => {});
+    try {
+      await run();
+      const lines = spy.mock.calls.map((c) => String(c[0]));
+      return { lines, parsed: lines.map((l) => JSON.parse(l)) };
+    } finally {
+      spy.mockRestore();
+    }
+  }
+
+  test("state problems name the step", async () => {
+    const h = harness();
+    const { state } = await h.start();
+    const other = (await h.start()).state;
+    const cases: Array<[string, RequestInit | undefined, string]> = [
+      [`/auth/callback?code=c1&state=${state}`, undefined, "no_state_cookie"],
+      [`/auth/callback?code=c1&state=${state}`, { headers: { Cookie: `gf_oauth=${other}` } }, "state_mismatch"],
+      [`/auth/callback?code=${encodeURIComponent("a b<")}&state=${state}`, { headers: { Cookie: `gf_oauth=${state}` } }, "bad_code"],
+      [`/auth/callback?code=c1&state=${"A".repeat(43)}`, { headers: { Cookie: `gf_oauth=${"A".repeat(43)}` } }, "state_unknown"],
+    ];
+    for (const [path, init, why] of cases) {
+      const { parsed } = await reasons(() => h.call(path, init));
+      expect(parsed).toEqual([{ event: "signin_failed", why }]);
+    }
+  });
+
+  test("an expired state is logged as state_expired", async () => {
+    const h = harness();
+    const { state } = await h.start();
+    h.tick(10 * 60 * 1000 + 1);
+    const { parsed } = await reasons(() => h.call(`/auth/callback?code=c1&state=${state}`, { headers: { Cookie: `gf_oauth=${state}` } }));
+    expect(parsed).toEqual([{ event: "signin_failed", why: "state_expired" }]);
+  });
+
+  test("GitHub refusals carry the HTTP status or GitHub's error name", async () => {
+    const cases: Array<[Parameters<typeof harness>[0], Record<string, unknown>]> = [
+      [{ tokenStatus: 401 }, { why: "github_token_http", detail: 401 }],
+      [{ tokenBody: { error: "bad_verification_code" } }, { why: "github_token_error", detail: "bad_verification_code" }],
+      [{ tokenBody: { error: "incorrect_client_credentials" } }, { why: "github_token_error", detail: "incorrect_client_credentials" }],
+      [{ tokenBody: { error: "<script>x" } }, { why: "github_token_error", detail: "other" }],
+    ];
+    for (const [o, want] of cases) {
+      const h = harness(o);
+      const { lines, parsed } = await reasons(() => h.signIn());
+      expect(parsed).toEqual([{ event: "signin_failed", ...want }]);
+      const all = lines.join("\n");
+      expect(all).not.toContain(CLIENT_SECRET);
+      expect(all).not.toContain(ACCESS_TOKEN);
+      expect(all).not.toContain("c1");
+    }
+  });
+
+  test("a successful sign-in logs nothing", async () => {
+    const h = harness();
+    const { lines } = await reasons(() => h.signIn());
+    expect(lines).toEqual([]);
+  });
+});

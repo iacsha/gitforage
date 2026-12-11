@@ -24,3 +24,7 @@ migrations_dir = "migrations"
 name = "RATE_LIMITER"
 namespace_id = "1001"
 simple = { limit = 60, period = 60 }
+
+# Keep Worker console output (Workers Logs). Only fixed sign-in failure reasons are logged; never a code, state or token.
+[observability]
+enabled = true
