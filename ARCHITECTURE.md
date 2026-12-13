@@ -35,7 +35,8 @@ packages/site     static portal (density, sort and filters, the topic picker
                   and catalog.json) and Atom feed
 packages/notify   notifiers: ntfy, Telegram, webhooks (JSON, Slack, Discord)
 packages/api      accounts API (Cloudflare Worker + D1): GitHub sign-in, synced
-                  prefs and marks, export and delete. Not deployed yet
+                  prefs and marks, export and delete. Live at api.gitforage.dev
+                  for the hosted portal; a self-run copy does not need it
 template/         what a portal repo starts from: interests.yml, feedback.yml,
                   the forage, feedback and early-finds workflows
 demo/             the public demo portal's interests
@@ -45,7 +46,8 @@ TypeScript, run with bun. Dependencies are kept minimal and pinned exactly.
 
 ## How people run it
 
-1. Create a repo from `template/` (a "Use this template" button comes with the first release).
+1. Create a repo from [gitforage-template](https://github.com/iacsha/gitforage-template)
+   (**Use this template**), or copy `template/` by hand.
 2. Edit `interests.yml`.
 3. Turn on Pages with GitHub Actions as the source.
 
