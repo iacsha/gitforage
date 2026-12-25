@@ -9,7 +9,7 @@
     "gitforage": "bun packages/cli/src/cli.ts"
   },
   "devDependencies": {
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "typescript": "7.0.2"
   }
 }
